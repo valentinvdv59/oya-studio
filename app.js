@@ -1,4 +1,5 @@
 import { createFinance, CSS as FCSS } from "./finance.js";
+import { info as classInfo, bodyMap, zoneList, CLASSES, CSS as CCSS } from "./classes.js";
 
 const cfg = window.OYA_CONFIG || {};
 const live = cfg.supabaseUrl && !cfg.supabaseUrl.includes("VOTRE-PROJET");
@@ -16,12 +17,12 @@ const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 const fmtD = (d) => new Date(d).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 const eur = (c) => (c / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: c % 100 ? 2 : 0 });
 const plural = (n, w, ws = w + "s") => n + " " + (n > 1 ? ws : w);
-const TYPES = { "Full Body": "Tout le corps", "Core & Abs": "Sangle abdominale et gainage", "Débutant": "Les bases, en douceur", "Express": "30 minutes intenses" };
+const TYPES = Object.fromEntries(Object.entries(CLASSES).map(([k, v]) => [k, v.sub]));
 const nm = (p) => (p ? ((p.first_name || "") + " " + (p.last_name || "")).trim() || p.email : "");
 
 const toast = (m) => { const t = $("#toast"); t.textContent = m; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => (t.style.display = "none"), 3400); };
 const dlg = $("#dlg");
-const open = (html) => { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); };
+const open = (html) => { if (!html.includes("cd-head")) dlg.classList.remove("cdlg"); dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; };
 dlg.addEventListener("click", (e) => { if (e.target === dlg || e.target.closest("[data-close]")) dlg.close(); });
 const fail = (e) => { console.error(e); toast(e?.message || "Une erreur est survenue"); };
 async function busy(btn, fn) { if (btn) btn.disabled = true; try { return await fn(); } catch (e) { fail(e); } finally { if (btn) btn.disabled = false; } }
@@ -30,7 +31,7 @@ async function busy(btn, fn) { if (btn) btn.disabled = true; try { return await 
 const S = { profile: null, settings: {}, packs: [], week: 0, adminWeek: 0, group: "gestion", tab: "pilotage", schedule: [], pendingClass: null, q: "", clientRows: [], payRows: [] };
 const isAdmin = () => !!S.profile?.is_admin;
 const fin = createFinance({ store: api.store, data: api.financeData, ui: { open, close: () => dlg.close(), toast, rerender: () => render() } });
-document.head.insertAdjacentHTML("beforeend", `<style>${FCSS}</style>`);
+document.head.insertAdjacentHTML("beforeend", `<style>${FCSS}${CCSS}</style>`);
 
 async function loadProfile() { S.profile = await api.profile(); $("#navAdmin").hidden = !isAdmin(); }
 async function loadRefs() { [S.settings, S.packs] = await Promise.all([api.settings(), api.packs()]); }
@@ -64,25 +65,38 @@ async function vPlanning() {
   ${S.schedule.length ? `<div class="week">${grid(from, false)}</div>` : '<p class="empty-state">Pas encore de séance publiée cette semaine.</p>'}`;
 }
 function classDialog(c) {
-  const st = new Date(c.starts_at), full = c.taken >= c.capacity, past = st < new Date(), p = S.profile;
-  let body = `<p style="margin:0">${fmtD(st)}, ${hm(st)} · ${c.duration_min} min<br>Avec ${esc(c.coach)}${TYPES[c.type] ? " · " + TYPES[c.type] : ""}</p><p style="margin:10px 0 0">${full ? '<span class="tag hot">Complet</span> ' + plural(c.waiting, "personne") + " en attente" : `<span class="tag ok">${c.capacity - c.taken} machines libres sur ${c.capacity}</span>`}</p>`;
-  let foot = '<button class="btn ghost" data-close>Fermer</button>';
-  if (past) body += '<p class="note">Séance passée.</p>';
-  else if (!p) { body += "<p>Connecte-toi pour réserver : un code arrive par e-mail, pas de mot de passe.</p>"; foot += `<button class="btn hot" id="goLogin" data-c="${c.id}">Se connecter</button>`; }
+  const st = new Date(c.starts_at), en = new Date(+st + c.duration_min * 6e4), full = c.taken >= c.capacity, past = st < new Date(), p = S.profile;
+  const I = classInfo(c.type), left = c.capacity - c.taken, main = zoneList(I.zones, 3), second = zoneList(I.zones, 2).filter((z) => !main.includes(z));
+  const dots = `<span class="dots" aria-hidden="true">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= I.intensity ? "on" : ""}"></i>`).join("")}</span>`;
+  const seats = full ? `<strong>Complet</strong> · ${c.waiting ? plural(c.waiting, "personne") + " en liste d'attente" : "personne en liste d'attente pour l'instant"}`
+    : `<strong>${plural(left, "machine libre", "machines libres")}</strong> sur ${c.capacity}`;
+  let act = "", foot = '<button class="btn ghost" data-close>Fermer</button>';
+  if (past) act = '<p class="note">Séance terminée.</p>';
+  else if (!p) { act = "<p>Connecte-toi pour réserver : un code arrive par e-mail, pas de mot de passe.</p>"; foot += `<button class="btn hot" id="goLogin" data-c="${c.id}">Se connecter</button>`; }
   else if (c.my_status === "booked" || c.my_status === "waitlist") {
     const late = (st - new Date()) / 36e5 < S.settings.cancel_hours;
-    body += `<p>${c.my_status === "waitlist" ? "Tu es sur la liste d'attente. Si une place se libère, tu passes inscrit·e automatiquement et un crédit est utilisé." : "Tu es inscrit·e. Ta machine t'attend."}</p>${c.my_status === "booked" ? `<p class="note">${late ? `Moins de ${S.settings.cancel_hours} h avant la séance : en annulant, la séance reste due.` : `Annulation libre jusqu'à ${S.settings.cancel_hours} h avant : ton crédit est rendu.`}</p>` : ""}`;
-    foot += `<button class="btn hot" id="cancelB" data-b="${c.my_booking}">${c.my_status === "waitlist" ? "Quitter la liste" : "Annuler"}</button>`;
+    act = `<p><strong>${c.my_status === "waitlist" ? "Tu es sur la liste d'attente." : "Tu es inscrit·e, ta machine t'attend."}</strong> ${c.my_status === "waitlist" ? "Si une place se libère, tu passes inscrit·e automatiquement et un crédit est utilisé." : ""}</p>${c.my_status === "booked" ? `<p class="note">${late ? `Moins de ${S.settings.cancel_hours} h avant la séance : en annulant, la séance reste due.` : `Annulation libre jusqu'à ${S.settings.cancel_hours} h avant : ton crédit est rendu.`}</p>` : ""}`;
+    foot += `<button class="btn hot" id="cancelB" data-b="${c.my_booking}">${c.my_status === "waitlist" ? "Quitter la liste" : "Annuler ma place"}</button>`;
   } else if (full) {
-    body += "<p class=\"note\">Inscris-toi sur la liste d'attente : tu prends la première place libérée si tu as un crédit.</p>";
+    act = "<p class=\"note\">Inscris-toi sur la liste d'attente : tu prends la première place libérée si tu as un crédit.</p>";
     foot += `<button class="btn hot" id="bookCredit" data-c="${c.id}">Rejoindre la liste d'attente</button>`;
   } else {
-    body += `<div class="paybox">${p.credits > 0 ? `<label class="opt"><input type="radio" name="pay" value="credit" checked> Utiliser 1 crédit (il t'en reste ${p.credits})</label>` : ""}
+    act = `<div class="paybox">${p.credits > 0 ? `<label class="opt"><input type="radio" name="pay" value="credit" checked> Utiliser 1 crédit (il t'en reste ${p.credits})</label>` : ""}
       <label class="opt"><input type="radio" name="pay" value="card" ${p.credits > 0 ? "" : "checked"}> Payer la séance : ${eur(c.price_cents)}</label>
       <p class="note">Paiement sécurisé par Stripe : carte, Apple Pay, Google Pay. Les packs reviennent moins cher : <a href="#tarifs" data-close>voir les tarifs</a>.</p></div>`;
     foot += `<button class="btn hot" id="doBook" data-c="${c.id}">Réserver</button>`;
   }
-  open(`<div class="dh"><h2>${esc(c.type)}</h2></div><div class="db">${body}</div><div class="df">${foot}</div>`);
+  const body = `<div class="cd-head"><h2>${esc(c.type)}</h2><div class="when">${fmtD(st)} · ${hm(st)} à ${hm(en)} · avec ${esc(c.coach)}</div>
+    <div class="chips"><span class="chip">Niveau <b>${I.level}</b></span><span class="chip">Intensité ${dots}<b>${I.intensity}/5</b></span><span class="chip">Durée <b>${c.duration_min} min</b></span><span class="chip">À l'unité <b>${eur(c.price_cents)}</b></span><span class="chip">Sans impact</span></div></div>
+  <div class="cd-body"><div>${bodyMap(I.zones)}</div>
+    <div><div class="cd-sec"><h3>Au programme</h3><p>${I.pitch}</p></div>
+    ${main.length ? `<div class="cd-sec"><h3>Zones travaillées</h3><div class="ztags">${main.map((z) => `<span>${z}</span>`).join("")}</div>${second.length ? `<p class="note" style="margin-top:8px">Aussi : ${second.join(", ").toLowerCase()}.</p>` : ""}</div>` : ""}
+    ${I.flow.length ? `<div class="cd-sec"><h3>Déroulé</h3><ol class="flow">${I.flow.map(([l, m]) => `<li><span>${l}</span><span>${m} min</span></li>`).join("")}</ol></div>` : ""}
+    <div class="cd-sec"><h3>Places</h3><div class="seats"><span>${seats}</span></div><div class="meter" style="height:6px;border-radius:3px;margin-top:8px"><i style="width:${Math.min(100, (c.taken / c.capacity) * 100)}%;background:${full ? "var(--bad)" : left <= 2 ? "var(--warn)" : "var(--ok)"}"></i></div></div>
+    <div class="cd-sec"><h3>À prévoir</h3><ul class="bring"><li>Chaussettes antidérapantes, obligatoires sur la machine</li><li>Une gourde et une petite serviette</li><li>Arrive 10 minutes avant pour ta première séance : Zoé règle la machine avec toi</li><li>Enceinte, blessée ou en reprise : préviens Zoé avant le cours</li></ul></div></div></div>
+  <div class="cd-act">${act}</div>`;
+  dlg.classList.add("cdlg");
+  open(`${body}<div class="df" style="padding-top:18px">${foot}</div>`);
 }
 
 /* ---------- Connexion par code ---------- */
