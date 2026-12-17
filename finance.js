@@ -222,20 +222,27 @@ export const CSS = `.fbar{display:grid;grid-template-columns:minmax(0,12em) minm
 .heat td.c.hi{color:var(--heat-ink)}
 .hmap{border-collapse:separate;border-spacing:0;width:100%}.hmap th{text-align:center;padding:6px 4px;border:0}.hmap tbody th{text-align:right;padding-right:10px;font-variant-numeric:tabular-nums;color:var(--ink);text-transform:none;letter-spacing:0;font-size:14px}.hmap td.c{height:44px;border:3px solid var(--card)}.hmap td.none{background:transparent}
 .hscale{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mut);margin-top:10px}.hscale i{width:160px;height:10px;border-radius:5px;background:linear-gradient(90deg,color-mix(in srgb,var(--heat) 6%,var(--card)),var(--heat))}
+.pdates{display:inline-flex;align-items:center;gap:8px;margin-left:auto}.pdates label{margin:0;font-size:14px;color:var(--mut)}.pdates input{width:auto;min-height:36px;padding:4px 10px}
+@media(max-width:700px){.pbar{flex-wrap:wrap}.pdates{margin-left:0;width:100%}.pdates input{flex:1;min-width:0}}
 .cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;margin-top:18px}`;
 
 /* ===================== Module ===================== */
 export function createFinance({ store, data, ui }) {
-  const st = { period: 30, account: "" };
+  const st = { period: "m", account: "", cFrom: "", cTo: "" };
   const tabs = [["pilotage", "Pilotage"], ["creneaux", "Créneaux"], ["membres", "Membres"], ["resultat", "Résultat"], ["charges", "Charges"], ["banque", "Banque"], ["prev", "Prévisionnel"]];
   const params = async () => ({ ...DEFAULT_STUDIO, ...((await store.getKV("studio")) || {}) });
-  const periodBar = () => `<div class="bar"><span class="muted">Période</span>${[["d", "Aujourd'hui"], ["w", "Cette semaine"], [30, "30 jours"], [90, "3 mois"], [365, "12 mois"]].map(([n, l]) => `<button class="btn ${String(n) === String(st.period) ? "" : "ghost"} sm" data-fperiod="${n}">${l}</button>`).join("")}</div>`;
+  const ymdS = (t) => t.getFullYear() + "-" + pad(t.getMonth() + 1) + "-" + pad(t.getDate());
+  const periodBar = () => { const R = range();
+    return `<div class="bar pbar">${[["d", "Aujourd'hui"], ["w", "Cette semaine"], ["m", "Ce mois"], [365, "12 mois"]].map(([n, l]) => `<button class="btn ${String(n) === String(st.period) ? "" : "ghost"} sm" data-fperiod="${n}">${l}</button>`).join("")}
+    <span class="pdates"><label for="fpFrom">Du</label><input type="date" id="fpFrom" value="${ymdS(R.from)}"><label for="fpTo">au</label><input type="date" id="fpTo" value="${ymdS(new Date(+R.to - DAY))}"></span></div>`; };
   // période choisie : aujourd'hui et cette semaine comptent aussi les réservations à venir
   const range = () => {
     const now = new Date(), d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     if (st.period === "d") return { from: d0, to: new Date(+d0 + DAY), future: true, short: "d" };
     if (st.period === "w") { const m = new Date(d0); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return { from: m, to: new Date(+m + 7 * DAY), future: true, short: "w" }; }
-    return { from: new Date(now - st.period * DAY), to: now, future: false };
+    if (st.period === "m") { const a = new Date(now.getFullYear(), now.getMonth(), 1); return { from: a, to: new Date(now.getFullYear(), now.getMonth() + 1, 1), future: true, short: "m" }; }
+    if (st.period === "c" && st.cFrom && st.cTo) { const a = new Date(st.cFrom + "T00:00"), b = new Date(st.cTo + "T00:00"); const [x, y] = a <= b ? [a, b] : [b, a]; return { from: x, to: new Date(+y + DAY), future: true, short: +y - +x < DAY ? "d" : "c" }; }
+    return { from: new Date(d0 - 364 * DAY), to: new Date(+d0 + DAY), future: false };
   };
   // séances données par mois au rythme actuel (4 dernières semaines), pour répartir les charges fixes
   const perMonth = (d) => { const now = new Date(), n = d.classes.filter((c) => c.start < now && c.start >= new Date(now - 28 * DAY)).length; return n ? n * 30.4 / 28 : NaN; };
@@ -277,18 +284,35 @@ export function createFinance({ store, data, ui }) {
       : R.short === "w"
       ? CC("Remplissage jour par jour", "", (() => { const byD = groupBy(A.rows, (r) => (r.c.start.getDay() + 6) % 7); return colSVG(DAYS.map((x, i) => [x, i]).filter(([, i]) => byD[i] || i < 5).map(([x, i]) => { const rs = byD[i] || []; return { l: x.slice(0, 3), tip: `${x} · ${sum(rs, (r) => r.n)}/${sum(rs, (r) => r.c.cap)} places`, v: rs.length ? sum(rs, (r) => r.n) / sum(rs, (r) => r.c.cap) : 0 }; }), { fmt: pct, axis: pct, label: "Remplissage par jour" }); })())
       : null;
-    const charts = `<div class="cgrid">${first || CC("Remplissage semaine par semaine", "", lineSVG(wpts, { fmt: pct, axis: pct, lo: 0, hi: 1, ref: isFinite(beFill) ? { v: beFill, l: "Point mort" } : null, label: "Remplissage par semaine" }))}
+    // ----- l'argent : CA, marge sans et avec les charges, séances, jour par jour -----
+    const ht = (x) => x / (1 + P.vat / 100), endT = new Date(Math.min(+R.to, +new Date(now.getFullYear(), now.getMonth(), now.getDate()) + DAY));
+    const money1 = (a, b) => {
+      const ps = d.payments.filter((p) => p.at >= a && p.at < b && p.at <= now), ttc = sum(ps, (p) => p.amount);
+      const fees = ttc * P.stripePct / 100 + ps.filter((p) => p.kind !== "studio").length * P.stripeFix;
+      const cogs = sum((d.shop || []).filter((o) => o.at >= a && o.at < b), (o) => o.cogs);
+      const days = Math.max(0, Math.round((Math.min(+b, +endT) - +a) / DAY));
+      let ch = 0; for (let i = 0; i < days; i++) { const t = new Date(a.getFullYear(), a.getMonth(), a.getDate() + i); ch += fixedMonthly(ex, ym(t)) / new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(); }
+      const cl = d.classes.filter((c) => c.start >= a && c.start < b), places = sum(cl, (c) => c.taken);
+      return { ttc, ca: ht(ttc), sans: ht(ttc) - fees - cogs, ch, avec: ht(ttc) - fees - cogs - ch, n: cl.length, done: cl.filter((c) => c.start < now).length, places, days };
+    };
+    const M = money1(from, R.to), long = (R.to - from) / DAY > 62;
+    const steps = []; for (let t = new Date(from); t < R.to; t = long ? new Date(t.getFullYear(), t.getMonth() + 1, 1) : new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1)) steps.push(t);
+    const lines = steps.map((t, i) => ({ t, ...money1(t, steps[i + 1] || R.to) })).filter((x) => x.t < endT && (x.n || x.ttc || x.days)).reverse();
+    const fmtT = (t) => long ? mLabel(ym(t), true) : t.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+    const td = (v) => `<td class="r ${v < 0 ? "neg" : ""}">${eur(v)}</td>`;
+    const money = `<div class="grid money">${K(eur(M.ca), `de chiffre d'affaires HT · ${eur(M.ttc)} TTC encaissés`)}${K(eur(M.sans), "de marge sans les charges", M.sans < 0 ? "neg" : "")}${K(eur(M.avec), `de marge avec les charges (${eur(M.ch)} de charges)`, M.avec < 0 ? "neg" : "")}${K(M.n, `séances${M.n > M.done ? ` dont ${M.n - M.done} à venir` : ""} · ${M.places} places réservées`)}</div>
+    ${lines.length > 1 ? `<div class="scroll" style="margin-top:16px"><table class="ftable stack"><thead><tr><th>${long ? "Mois" : "Jour"}</th><th class="r">Séances</th><th class="r">Places</th><th class="r">CA HT</th><th class="r">Marge sans charges</th><th class="r">Marge avec charges</th></tr></thead><tbody>${lines.map((x) => `<tr><td data-l="${long ? "Mois" : "Jour"}"><strong>${fmtT(x.t)}</strong></td><td class="r" data-l="Séances">${x.n}</td><td class="r" data-l="Places">${x.places}</td>${td(x.ca).replace("<td", '<td data-l="CA HT"')}${td(x.sans).replace("<td", '<td data-l="Sans charges"')}${td(x.avec).replace("<td", '<td data-l="Avec charges"')}</tr>`).join("")}</tbody><tfoot><tr><td>Total</td><td class="r">${M.n}</td><td class="r">${M.places}</td>${td(M.ca)}${td(M.sans)}${td(M.avec)}</tr></tfoot></table></div>` : ""}`;
+    const charts = `<div class="cgrid">${first || CC("Remplissage semaine par semaine", "", lineSVG(wpts, { fmt: pct, axis: pct, lo: 0, hi: 1, ref: isFinite(beFill) ? { v: beFill, l: "Seuil" } : null, label: "Remplissage par semaine" }))}
       ${CC("Chiffre d'affaires HT par mois", "", colSVG(caM, { label: "Chiffre d'affaires HT par mois" }))}</div>
       <div class="cgrid">${CC("D'où vient le CA (HT)", "", barsHTML(mix))}
-      ${CC("Où en est le remplissage", "", `<div class="gauge"><div class="gtrack"><i style="width:${Math.min(100, fill * 100)}%"></i>${isFinite(beFill) ? `<b style="left:${Math.min(100, beFill * 100)}%" ${tipA("Point mort : " + pct(beFill))}></b>` : ""}</div><div class="glab"><span>Remplissage actuel <strong>${pct(fill)}</strong></span>${isFinite(beFill) ? `<span>Point mort <strong>${pct(beFill)}</strong></span>` : ""}</div>${isFinite(fill - beFill) ? `<p class="note">${fill >= beFill ? `+${Math.round((fill - beFill) * 100)} points au-dessus du point mort` : `−${Math.round((beFill - fill) * 100)} points · ${Math.ceil((beFill - fill) * capM)} places/mois à vendre en plus`}</p>` : ""}</div>`)}</div>`;
+      ${CC("Réservé contre seuil de rentabilité", "", `<div class="gauge"><div class="gtrack"><i style="width:${Math.min(100, fill * 100)}%"></i>${isFinite(beFill) ? `<b style="left:${Math.min(100, beFill * 100)}%" ${tipA("Seuil : " + pct(beFill))}></b>` : ""}</div><div class="glab"><span>Réservé <strong>${pct(fill)}</strong></span>${isFinite(beFill) ? `<span>Seuil <strong>${pct(beFill)}</strong></span>` : ""}</div>${isFinite(fill - beFill) ? `<p class="note">${fill >= beFill ? `+${Math.round((fill - beFill) * 100)} points au-dessus du seuil` : `−${Math.round((beFill - fill) * 100)} points · ${Math.ceil((beFill - fill) * capM)} places/mois à vendre en plus`}</p>` : ""}</div>`)}</div>`;
     return `${periodBar()}
-    
-    <div class="grid">${K(pct(fill), `de remplissage · ${A.seatsSold} places vendues sur ${A.seatsAvail}`)}${K(eur(A.rev / A.seatsAvail), "de revenu par place disponible (HT)")}${K(eur(A.rev / A.seatsSold), "de revenu par place occupée (HT)")}${K(eur(perClass), "de marge par séance, après Stripe et charges fixes", perClass < 0 ? "neg" : "")}</div>
+    ${money}
+    <h3 class="sect">Remplissage</h3>
+    <div class="grid">${K(pct(fill), `des machines réservées (${A.seatsSold} places sur ${A.seatsAvail})`)}${K(pct(beFill), "de remplissage minimum pour payer les charges")}${K(eur(fixedM), "de charges chaque mois (loyer, machines…)")}${K(isFinite(cpm) ? Math.round(cpm * 12 / 52) : "–", "séances par semaine")}</div>
     ${charts}
-    <h3 class="sect">Rentabilité</h3>
-    <div class="grid">${K(pct(beFill), "de remplissage nécessaire pour couvrir les charges fixes")}${K(eur(fixedM), "de charges fixes par mois")}${K(isFinite(cpm) ? Math.round(cpm * 12 / 52) : "–", "séances par semaine données par Zoé")}${K(eur(A.creditValue), "rapporté par une séance de pack (TTC)")}</div>
     <h3 class="sect">Clients et trésorerie</h3>
-    <div class="grid">${K(pct(converted.length / introBuyers.length), `des séances découverte deviennent un pack sous 60 jours (${converted.length}/${introBuyers.length})`)}${K(pct(renew), "des clients qui ont acheté un pack en rachètent un")}${K(newC ? eur(mkt / newC) : "–", `coût marketing par nouveau client · ${newC} nouveaux`)}${K(creditsOut, `crédits prépayés à honorer, soit ${eur(creditsOut * A.creditValue)} déjà encaissés`)}</div>
+    <div class="grid">${K(pct(converted.length / introBuyers.length), `des clientes achètent un pack après la séance découverte (${converted.length} sur ${introBuyers.length})`)}${K(pct(renew), "des clientes rachètent un pack")}${K(newC ? eur(mkt / newC) : "–", `de pub pour gagner une cliente (${newC} nouvelles)`)}${K(creditsOut, `séances déjà payées, encore à donner (${eur(creditsOut * A.creditValue)})`)}</div>
     ${wait ? `<p class="note" style="margin-top:16px">${wait} en liste d'attente sur la période</p>` : ""}`;
   }
 
@@ -310,7 +334,7 @@ export function createFinance({ store, data, ui }) {
     ${(() => { const hours = [...new Set(S.map((x) => x.hh))].sort(), at = (dd, hh) => S.find((x) => x.d === dd && x.hh === hh);
       return CC("Carte du remplissage", "", `<div class="scroll"><table class="heat hmap"><thead><tr><th></th>${DAYS.map((x) => `<th>${x.slice(0, 3)}.</th>`).join("")}</tr></thead><tbody>${hours.map((hh) => `<tr><th>${hh}</th>${DAYS.map((_, dd) => { const x = at(dd, hh); return x ? heatCell(x.fill, pct(x.fill), `${DAYS[dd]} ${hh} · ${esc(x.types)} · ${pct(x.fill)} · ${x.k} séances · attente ${dec(x.w)}`) : '<td class="c none"></td>'; }).join("")}</tr>`).join("")}</tbody></table></div><div class="hscale"><span>0 %</span><i></i><span>100 %</span></div>`); })()}
     <h3 class="sect">Détail par créneau</h3>
-    <div class="scroll"><table class="ftable stack"><thead><tr><th>Créneau</th><th>Cours</th><th class="r">Séances</th><th class="r">Remplissage</th><th class="r">Attente moy.</th><th class="r">Revenu HT / séance</th><th class="r">Marge / séance <small>(après charges)</small></th><th>Verdict</th></tr></thead><tbody>
+    <div class="scroll"><table class="ftable stack"><thead><tr><th>Créneau</th><th>Cours</th><th class="r">Séances</th><th class="r">Remplissage</th><th class="r">En attente</th><th class="r">Rapporte</th><th class="r">Te reste</th><th>Verdict</th></tr></thead><tbody>
     ${S.map((s) => `<tr><td><strong>${DAYS[s.d]} ${s.hh}</strong></td><td>${esc(s.types)}</td><td class="r">${s.k}</td><td class="r">${pct(s.fill)}</td><td class="r">${dec(s.w)}</td><td class="r">${eur(s.rev)}</td><td class="r ${s.margin < 0 ? "neg" : ""}">${eur(s.margin)}</td><td><span class="verdict ${s.v[0]}">${s.v[1]}</span></td></tr>`).join("")}</tbody></table></div>
     <div class="card" style="margin-top:28px"><h3 style="margin-bottom:14px">Remplissage par cours</h3>${barsHTML(Object.entries(tf).map(([l, rs]) => ({ l, v: sum(rs, (r) => r.n) / sum(rs, (r) => r.c.cap) })), pct)}</div>`;
   }
@@ -331,7 +355,7 @@ export function createFinance({ store, data, ui }) {
     const spent = groupBy(d.payments, (p) => p.clientId);
     const ltv = Object.keys(spent).length ? sum(d.payments, (p) => p.amount) / Object.keys(spent).length : NaN;
     const actifs = Object.keys(a30).length;
-    return `<div class="grid">${K(d.clients.length, "comptes clients")}${K(actifs, "membres actifs (venus sur 30 jours)")}${K(dec(freq.length ? sum(freq) / freq.length : NaN), "séances par membre actif et par mois")}${K(eur(ltv), "dépensés en moyenne par client depuis le début (TTC)")}</div>
+    return `<div class="grid">${K(d.clients.length, "comptes clients")}${K(actifs, "membres actifs (venus sur 30 jours)")}${K(dec(freq.length ? sum(freq) / freq.length : NaN), "séances par membre actif et par mois")}${K(eur(ltv), "dépensés en moyenne par cliente depuis le début")}</div>
     ${(() => { const m12 = Array.from({ length: 12 }, (_, i) => ymAdd(cur, i - 11));
       const act = m12.map((m) => ({ l: mLabel(m), tip: mLabel(m, true), v: new Set(past.filter((b) => ym(b.start) === m).map((b) => b.clientId)).size }));
       const nw = m12.map((m) => ({ l: mLabel(m), tip: mLabel(m, true), v: Object.values(first).filter((f) => f === m).length }));
@@ -445,7 +469,7 @@ export function createFinance({ store, data, ui }) {
     return `
     <div class="grid">${K(pct(f.breakEvenFill), "de remplissage pour payer charges, emprunt et ton salaire")}${K(Math.ceil(f.breakEvenMembers) || "–", `membres actifs nécessaires (à ${h.visitsPerMember} séances par mois)`)}${K(firstPos ? mLabel(firstPos.m, true) : "Pas sur la période", "premier mois où le studio dégage du cash")}${K(eur(minCash), minCash < 0 ? "point bas de trésorerie : il manque de l'argent au départ" : "point bas de trésorerie", minCash < 0 ? "neg" : "")}</div>
     <div class="cgrid">${CC("Trésorerie prévue", "", lineSVG(f.rows.map((r) => ({ l: mLabel(r.m), tip: mLabel(r.m, true), v: r.cash })), { ref: { v: 0, l: "Zéro" }, label: "Trésorerie prévue" }))}
-    ${CC("Remplissage prévu", "", lineSVG(f.rows.map((r) => ({ l: mLabel(r.m), tip: mLabel(r.m, true), v: r.fill })), { fmt: pct, axis: pct, lo: 0, hi: 1, ref: isFinite(f.breakEvenFill) ? { v: f.breakEvenFill, l: "Point mort" } : null, label: "Remplissage prévu" }))}</div>
+    ${CC("Remplissage prévu", "", lineSVG(f.rows.map((r) => ({ l: mLabel(r.m), tip: mLabel(r.m, true), v: r.fill })), { fmt: pct, axis: pct, lo: 0, hi: 1, ref: isFinite(f.breakEvenFill) ? { v: f.breakEvenFill, l: "Seuil" } : null, label: "Remplissage prévu" }))}</div>
     <div style="margin-top:16px">${CC(h.ownerPay ? "Excédent brut chaque mois, après ton salaire" : "Ce qui te reste chaque mois (avant emprunt et impôt)", "", colSVG(f.rows.map((r) => ({ l: mLabel(r.m), tip: mLabel(r.m, true), v: r.ebe })), { label: "Excédent brut d'exploitation", W: 1000 }))}</div>
     <div class="scroll" style="margin-top:22px"><table class="ftable"><thead><tr><th>Compte de résultat prévisionnel</th>${Y.map(([y, a]) => `<th class="r">${y}${a.n < 12 ? ` (${a.n} mois)` : ""}</th>`).join("")}</tr></thead><tbody>
     ${line("Chiffre d'affaires HT", "rev", true)}${line("Commissions Stripe", "fees")}${line("Ta rémunération", "owner")}${line("Charges fixes", "fixed")}${line("Excédent brut", "ebe", true)}${line("Amortissement machines et travaux", "amort")}${line("Intérêts d'emprunt", "interest")}${line("Résultat avant impôt", "result", true)}${line("Trésorerie en fin d'année", "cash", true)}
@@ -513,6 +537,7 @@ export function createFinance({ store, data, ui }) {
     return false;
   }
   function onChange(e) {
+    if (e.target.id === "fpFrom" || e.target.id === "fpTo") { const a = document.getElementById("fpFrom").value, b = document.getElementById("fpTo").value; if (a && b) { st.period = "c"; st.cFrom = a; st.cTo = b; ui.rerender(); } return true; }
     if (e.target.id === "faccSel") { st.account = e.target.value; ui.rerender(); return true; }
     if (e.target.id === "fi_file" && e.target.files[0]) { e.target.files[0].text().then((t) => { document.getElementById("fi_txt").value = t; document.getElementById("fi_prev").textContent = parseCSV(t).length + " opérations reconnues"; }); return true; }
     return false;

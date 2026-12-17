@@ -40,6 +40,26 @@ async function loadRefs() { [S.settings, S.packs] = await Promise.all([api.setti
 async function loadWeek(off) { const from = addD(monday(new Date()), off * 7); S.schedule = await api.schedule(from, addD(from, 7)); return from; }
 
 /* ---------- Planning ---------- */
+function clsState(c, adm) {
+  const now = new Date(), st = new Date(c.starts_at), full = c.taken >= c.capacity, left = c.capacity - c.taken, mine = !adm && c.my_status, past = st < now;
+  const low = !full && left <= Math.max(2, Math.round(c.capacity * 0.2));
+  const s = past ? "past" : mine === "booked" ? "mine" : mine === "waitlist" || mine === "pending" ? "wait" : full ? "full" : low ? "low" : "open";
+  const short = adm ? `${c.taken}/${c.capacity}` : past ? (mine === "booked" ? "Faite" : "Terminée") : mine === "booked" ? "Inscrit·e" : mine === "waitlist" ? "En attente" : mine === "pending" ? "Paiement…" : full ? "Complet" : left === 1 ? "1 place" : left + " places";
+  return { st, s, short, past };
+}
+// Téléphone : bandeau des 7 jours, puis la liste du jour choisi
+function mobilePlan(from, adm) {
+  const now = new Date(), td = ymd(now), days = Array.from({ length: 7 }, (_, i) => addD(from, i));
+  const lists = days.map((d) => S.schedule.filter((c) => ymd(new Date(c.starts_at)) === ymd(d)));
+  const ok = (i) => lists[i].length && (adm || lists[i].some((c) => new Date(c.starts_at) >= now));
+  let sel = S.mday?.[from.getTime()];
+  if (sel == null || !lists[sel]?.length) { const t = days.findIndex((d) => ymd(d) === td); sel = t >= 0 && ok(t) ? t : [0, 1, 2, 3, 4, 5, 6].find(ok) ?? [0, 1, 2, 3, 4, 5, 6].find((i) => lists[i].length) ?? 0; }
+  const strip = days.map((d, i) => { const open = lists[i].filter((c) => new Date(c.starts_at) >= now && c.taken < c.capacity).length;
+    return `<button class="mday ${ymd(d) === td ? "today" : ""} ${ymd(d) < td ? "past" : ""}" data-mday="${i}" aria-pressed="${i === sel}" ${lists[i].length ? "" : "disabled"}><small>${DAYS[i]}</small><b>${d.getDate()}</b><i class="${lists[i].length ? (open || adm ? "on" : "off") : ""}"></i></button>`; }).join("");
+  const body = days.map((d, i) => `<div class="mlist" data-ml="${i}" ${i === sel ? "" : "hidden"}><div class="mlh">${fmtD(d)}</div>${lists[i].map((c) => { const k = clsState(c, adm);
+    return `<button class="mrow s-${k.s}" data-${adm ? "roster" : "c"}="${c.id}"><span class="mt"><b>${hm(k.st)}</b><small>${c.duration_min} min</small></span><span class="mi"><strong>${esc(c.type)}</strong><small>${esc(c.coach)} · ${eur(c.price_cents)}${adm && c.waiting ? ` · ${c.waiting} en attente` : ""}</small></span><span class="mp">${k.short}</span></button>`; }).join("") || '<p class="muted">Pas de séance ce jour-là.</p>'}</div>`).join("");
+  return `<div class="mplan" data-from="${from.getTime()}"><div class="mstrip">${strip}</div>${body}</div>`;
+}
 function grid(from, adm) {
   const now = new Date(), td = ymd(now);
   let h = "";
@@ -62,9 +82,12 @@ function grid(from, adm) {
 }
 async function vPlanning() {
   const from = await loadWeek(S.week), p = S.profile;
-  return `<div class="bar"><button class="btn ghost sm" id="wp" ${S.week <= 0 ? "disabled" : ""}>← Préc.</button><strong>Semaine du ${from.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</strong><button class="btn ghost sm" id="wn" ${S.week >= 4 ? "disabled" : ""}>Suiv. →</button><span class="legend"><span class="s-open">Places libres</span><span class="s-low">Dernières places</span><span class="s-full">Complet</span><span class="s-mine">Inscrit·e</span></span>
+  const wk = `<span class="mweek"><button class="ib" data-wk="-1" ${S.week <= 0 ? "disabled" : ""} aria-label="Semaine précédente">‹</button><strong>${from.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} – ${addD(from, 6).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</strong><button class="ib" data-wk="1" ${S.week >= 4 ? "disabled" : ""} aria-label="Semaine suivante">›</button></span>`;
+  return `<div class="bar mbar">${wk}<span class="mwho">${p ? plural(p.credits, "crédit") : `<button class="btn ghost sm" id="goLogin">Se connecter</button>`}</span></div>
+  ${S.schedule.length ? mobilePlan(from, false) : ""}
+  <div class="bar dbar"><button class="btn ghost sm" id="wp" ${S.week <= 0 ? "disabled" : ""}>← Préc.</button><strong>Semaine du ${from.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</strong><button class="btn ghost sm" id="wn" ${S.week >= 4 ? "disabled" : ""}>Suiv. →</button><span class="legend"><span class="s-open">Places libres</span><span class="s-low">Dernières places</span><span class="s-full">Complet</span><span class="s-mine">Inscrit·e</span></span>
   <span class="muted" style="margin-left:auto">${p ? esc(p.first_name || p.email) + " · " + plural(p.credits, "crédit") : `<button class="btn ghost sm" id="goLogin">Se connecter</button>`}</span></div>
-  ${S.schedule.length ? `<div class="week">${grid(from, false)}</div>` : '<p class="empty-state">Pas encore de séance publiée cette semaine.</p>'}`;
+  ${S.schedule.length ? `<div class="week dweek">${grid(from, false)}</div>` : '<p class="empty-state">Pas encore de séance publiée cette semaine.</p>'}`;
 }
 function classDialog(c) {
   const st = new Date(c.starts_at), en = new Date(+st + c.duration_min * 6e4), full = c.taken >= c.capacity, past = st < new Date(), p = S.profile;
@@ -178,7 +201,7 @@ async function vAdmin() {
 }
 async function aPlan() {
   const from = await loadWeek(S.adminWeek);
-  return `<div class="bar"><button class="btn ghost sm" id="awp">← Préc.</button><strong>Semaine du ${from.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</strong><button class="btn ghost sm" id="awn">Suiv. →</button><span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost sm" id="dupW">Copier vers la semaine suivante</button><button class="btn hot sm" id="newC">+ Séance</button></span></div><div class="week">${grid(from, true)}</div>`;
+  return `<div class="bar"><button class="btn ghost sm" id="awp">← Préc.</button><strong>Semaine du ${from.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</strong><button class="btn ghost sm" id="awn">Suiv. →</button><span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost sm" id="dupW">Copier vers la semaine suivante</button><button class="btn hot sm" id="newC">+ Séance</button></span></div>${S.schedule.length ? mobilePlan(from, true) : ""}<div class="week dweek">${grid(from, true)}</div>`;
 }
 function classForm(c) {
   const d = c ? new Date(c.starts_at) : (() => { const x = addD(monday(new Date()), S.adminWeek * 7); x.setHours(18, 30); return x; })();
@@ -270,7 +293,9 @@ document.addEventListener("click", async (e) => {
   else if (t.id === "wn") { S.week++; render(); }
   else if (t.id === "awp") { S.adminWeek--; render(); }
   else if (t.id === "awn") { S.adminWeek++; render(); }
-  else if (d.c && t.classList.contains("cls")) { const c = S.schedule.find((x) => x.id === d.c); if (c) classDialog(c); }
+  else if (d.wk) { S.week = Math.max(0, Math.min(4, S.week + +d.wk)); render(); }
+  else if (d.mday) { const box = t.closest(".mplan"); (S.mday ??= {})[box.dataset.from] = +d.mday; box.querySelectorAll(".mday").forEach((b) => b.setAttribute("aria-pressed", b === t)); box.querySelectorAll(".mlist").forEach((l) => (l.hidden = l.dataset.ml !== d.mday)); }
+  else if (d.c && (t.classList.contains("cls") || t.classList.contains("mrow"))) { const c = S.schedule.find((x) => x.id === d.c); if (c) classDialog(c); }
   else if (d.manage) busy(t, async () => { const c = (await api.schedule(addD(new Date(), -1), addD(new Date(), 60))).find((x) => x.id === d.manage); if (c) classDialog(c); });
   else if (t.id === "goLogin") loginDialog(d.c);
   else if (t.id === "relogin") loginDialog(S.pendingClass);
@@ -339,6 +364,19 @@ document.addEventListener("submit", async (e) => {
     await api.saveSettings(patch); await loadRefs(); toast("Page À propos enregistrée"); render();
   });
 });
+
+/* ---------- Téléphone : glisser pour changer de jour ---------- */
+{
+  let x0 = null, y0 = 0;
+  document.addEventListener("touchstart", (e) => { if (e.target.closest(".mplan")) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; } else x0 = null; }, { passive: true });
+  document.addEventListener("touchend", (e) => {
+    if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+    if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx)) return;
+    const box = document.querySelector(".mplan"), cur = box && box.querySelector('.mday[aria-pressed="true"]'); if (!cur) return;
+    const all = [...box.querySelectorAll(".mday:not([disabled])")], i = all.indexOf(cur), nx = all[i + (dx < 0 ? 1 : -1)];
+    if (nx) nx.click();
+  }, { passive: true });
+}
 
 /* ---------- Visuel : ensō et ombre de palme ---------- */
 {
