@@ -10,6 +10,7 @@ alter table public.settings
   add column if not exists about_photo text not null default '',
   add column if not exists instagram text not null default '';
 update public.settings set studio_name = 'OYA Studio' where id = 1;
+update public.settings set about_name = 'Zoé', about_role = 'Fondatrice et coach Lagree' where id = 1 and about_name = '';
 
 -- Charges fixes et dépenses
 create table public.expenses (

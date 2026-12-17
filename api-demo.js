@@ -1,7 +1,7 @@
 // Mode démo : même interface que api-supabase.js, données d'exemple gardées dans le navigateur.
 // Les règles (crédits, liste d'attente, annulation tardive) reprennent celles de la base Supabase.
 
-const KEY = "oya-demo-v3";
+const KEY = "oya-demo-v4";
 const DAY = 864e5;
 const uid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
 const pad = (n) => String(n).padStart(2, "0");
@@ -13,7 +13,7 @@ const monday = (d) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getD
 function seed() {
   let r = 7; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
   const now = new Date(), start = addD(monday(now), -21 * 7);
-  const FIRST = ["Léa", "Chloé", "Manon", "Camille", "Inès", "Sarah", "Jade", "Louise", "Emma", "Clara", "Julie", "Lucie", "Nora", "Maya", "Anaïs", "Alice", "Lola", "Eva", "Zoé", "Margaux", "Lina", "Elsa", "Romane", "Laura", "Marion", "Hugo", "Thomas", "Lucas", "Nicolas", "Karim", "Mathilde", "Pauline", "Céline", "Audrey", "Océane", "Mélissa", "Yasmine", "Aurélie", "Justine", "Charlotte"];
+  const FIRST = ["Léa", "Chloé", "Manon", "Camille", "Inès", "Sarah", "Jade", "Louise", "Emma", "Clara", "Julie", "Lucie", "Nora", "Maya", "Anaïs", "Alice", "Lola", "Eva", "Agathe", "Margaux", "Lina", "Elsa", "Romane", "Laura", "Marion", "Hugo", "Thomas", "Lucas", "Nicolas", "Karim", "Mathilde", "Pauline", "Céline", "Audrey", "Océane", "Mélissa", "Yasmine", "Aurélie", "Justine", "Charlotte"];
   const LAST = ["Martin", "Bernard", "Petit", "Durand", "Leroy", "Moreau", "Simon", "Laurent", "Michel", "Garcia", "Roux", "Fournier", "Girard", "Bonnet", "Lambert", "Fontaine", "Rousseau", "Vincent", "Muller", "Faure", "André", "Mercier", "Blanc", "Guérin", "Boyer", "Chevalier", "Robin", "Masson", "Henry", "Marchand"];
   const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const profiles = [{ id: "admin", email: "studio@oya.fr", first_name: "Gérante", last_name: "(démo)", phone: "", credits: 0, is_admin: true, created_at: start.toISOString() }];
@@ -28,12 +28,12 @@ function seed() {
     ...[0, 1, 2, 3, 4].flatMap((d) => [[d, "07:00", "Full Body", 0.55], [d, "12:15", "Express", d === 4 ? 0.35 : 0.5], [d, "18:30", "Full Body", 0.97], [d, "19:30", d % 2 ? "Core & Abs" : "Full Body", 0.72]]),
     [5, "09:00", "Débutant", 0.8], [5, "10:00", "Full Body", 0.95], [5, "11:00", "Core & Abs", 0.55], [6, "10:00", "Full Body", 0.62],
   ];
-  const COACH = ["Maëlle", "Inès", "Tom"];
+  const COACH = ["Zoé"];
   const classes = [], bookings = [], payments = [];
   let k = 0;
   for (let w = 0; w < 25; w++) for (const [d, t, type, pop] of TPL) {
     const [h, m] = t.split(":").map(Number), dt = addD(start, w * 7 + d); dt.setHours(h, m, 0, 0);
-    classes.push({ id: uid(), starts_at: dt.toISOString(), duration_min: type === "Express" ? 30 : 45, type, coach: COACH[(d + (h > 12 ? 1 : 0) + (k++ % 2)) % 3], capacity: 10, price_cents: type === "Express" ? 2500 : 3200, pop });
+    classes.push({ id: uid(), starts_at: dt.toISOString(), duration_min: type === "Express" ? 30 : 45, type, coach: COACH[(d + (h > 12 ? 1 : 0) + (k++ % 2)) % COACH.length], capacity: 10, price_cents: type === "Express" ? 2500 : 3200, pop });
   }
   classes.sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   const newClient = (when, i) => {
@@ -86,7 +86,7 @@ function seed() {
     const due = e.recurrence === "monthly" || (e.recurrence === "yearly" && diff % 12 === 0) || (e.recurrence === "once" && diff === 0);
     const day = new Date(m.getFullYear(), m.getMonth(), 5); if (due && day <= now) tx.push({ id: uid(), account_id: acc.id, date: ymd(day), label: (e.recurrence === "once" ? "VIR " : "PRLV ") + e.label.toUpperCase(), amount: -e.amount, category: e.category });
   }
-  return { profiles, classes, bookings, payments, packs, settings: { id: 1, cancel_hours: 12, timezone: "Europe/Paris", machines: 10, about_name: "", about_role: "", about_lead: "", about_story: "", about_photo: "", instagram: "" }, fin: { expenses, accounts: [acc, acc2], bank_tx: tx }, kv: {}, me: null, pendingLogin: null };
+  return { profiles, classes, bookings, payments, packs, settings: { id: 1, cancel_hours: 12, timezone: "Europe/Paris", machines: 10, about_name: "Zoé", about_role: "Fondatrice et coach Lagree", about_lead: "", about_story: "", about_photo: "", instagram: "" }, fin: { expenses, accounts: [acc, acc2], bank_tx: tx }, kv: {}, me: null, pendingLogin: null };
 }
 
 export async function createApi() {

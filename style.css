@@ -1,8 +1,8 @@
 :root{color-scheme:light dark;
---bg:light-dark(#f6f3ee,#151613);--ink:light-dark(#2a2a26,#ebe7df);--mut:light-dark(#7a766d,#a5a095);--line:light-dark(#e3ddd2,#2b2c27);
+--bg:light-dark(#f6f3ee,#151613);--ink:light-dark(#2a2a26,#ebe7df);--mut:light-dark(#625e56,#aaa59a);--line:light-dark(#d9d1c4,#3a3b35);
 --card:light-dark(#fcfaf7,#1c1d19);--stone:light-dark(#ebe5da,#1e1f1b);--sage:light-dark(#6c7a63,#a9b79f);
 --hot:light-dark(#2f3a2c,#e3ddcf);--hot-ink:light-dark(#f6f3ee,#151613);--gold:var(--sage);
---blue:light-dark(#5f7480,#9fb4bf);--ok:light-dark(#5d7a4e,#a3c48f);--bad:#a5543f;
+--blue:light-dark(#4f6470,#9fb4bf);--ok:light-dark(#46653b,#a3c48f);--bad:light-dark(#9a4630,#e2937c);--warn:light-dark(#8a5a12,#dcb46a);
 --serif:"Cormorant Garamond",Georgia,serif;--sans:Jost,system-ui,sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -44,13 +44,21 @@ body[data-route=admin] .hero svg,body[data-route=compte] .hero svg{display:none}
 @media(max-width:900px){.week{grid-template-columns:minmax(0,1fr)}.day.empty,.day.gone{display:none}}
 .day h3{font-size:19px;padding:6px 0 10px;border-bottom:1px solid var(--line);margin-bottom:10px;display:flex;justify-content:space-between}
 .day h3 .muted{font-family:var(--sans);font-size:13px}
-.day.today h3{color:var(--sage);border-color:var(--sage)}
-.cls{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px 14px;margin-bottom:10px;transition:border-color .25s}
-.cls:hover{border-color:var(--sage)}
-.cls b{font-family:var(--serif);font-weight:400;font-size:25px;display:block;line-height:1.1}
-.cls .t{font-weight:400}.cls small{color:var(--mut);display:block;font-size:13px}
-.cls.full{opacity:.7}.cls.mine{border-color:var(--sage);box-shadow:inset 3px 0 0 var(--sage)}.cls.past{opacity:.38}
-.meter{height:2px;background:var(--line);margin-top:10px;overflow:hidden}.meter i{display:block;height:100%;background:var(--sage)}
+.day.today h3{color:var(--ink);border-bottom:2px solid var(--ink);font-weight:500}.day.today h3 span:first-child::after{content:" · aujourd’hui";font-family:var(--sans);font-size:12px;letter-spacing:.06em;color:var(--mut)}
+.cls{--c:var(--ok);display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-left:3px solid var(--c);border-radius:6px;padding:12px 14px;margin-bottom:10px;transition:border-color .25s}
+.cls:hover{border-color:var(--c)}
+.cls b{font-family:var(--sans);font-weight:500;font-size:22px;letter-spacing:.01em;font-variant-numeric:tabular-nums;display:block;line-height:1.15;color:var(--ink)}
+.cls .t{font-weight:500;font-size:16px}.cls small{color:var(--mut);display:block;font-size:13px}
+.cls .st{display:flex;align-items:center;gap:7px;margin-top:6px;font-size:13px;font-weight:500;color:var(--c)}
+.cls .st::before,.legend span::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.s-open{--c:var(--ok)}.s-low{--c:var(--warn)}.s-full{--c:var(--bad)}.s-wait{--c:var(--blue)}
+.s-mine{--c:var(--hot)}.cls.s-mine{background:var(--hot);color:var(--hot-ink);border-color:var(--hot)}
+.cls.s-mine b,.cls.s-mine small,.cls.s-mine .st{color:var(--hot-ink)}.cls.s-mine .meter{background:color-mix(in srgb,var(--hot-ink) 25%,transparent)}.cls.s-mine .meter i{background:var(--hot-ink)}
+.cls.s-past{--c:var(--line);background:transparent;border-style:dashed;border-left-style:solid;color:var(--mut)}
+.cls.s-past b{color:var(--mut)}.cls.s-past .st{color:var(--mut);font-weight:400}.cls.s-past .meter{display:none}
+.meter{height:4px;border-radius:2px;background:var(--line);margin-top:9px;overflow:hidden}.meter i{display:block;height:100%;background:var(--c)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-left:auto}
+.legend span{display:inline-flex;align-items:center;gap:6px}.legend span::before{background:var(--c)}
 .tag{display:inline-block;font-size:13px;font-weight:400;padding:2px 10px;border-radius:999px;border:1px solid var(--line)}
 .tag.hot{background:var(--ink);color:var(--bg);border-color:var(--ink)}.tag.ok{border-color:var(--ok);color:var(--ok)}.tag.blue{border-color:var(--blue);color:var(--blue)}
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}

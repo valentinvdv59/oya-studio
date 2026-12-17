@@ -20,7 +20,7 @@ create table public.classes (
   starts_at timestamptz not null,
   duration_min int not null default 45 check (duration_min between 10 and 240),
   type text not null,
-  coach text not null default '',
+  coach text not null default 'Zoé',
   capacity int not null default 10 check (capacity between 1 and 100),
   price_cents int not null default 3200 check (price_cents >= 0),
   created_at timestamptz not null default now()

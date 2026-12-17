@@ -45,10 +45,13 @@ function grid(from, adm) {
     const gone = !adm && list.length && list.every((c) => new Date(c.starts_at) < now);
     h += `<div class="day ${ymd(d) === td ? "today" : ""} ${list.length ? "" : "empty"} ${gone ? "gone" : ""}"><h3><span>${DAYS[i]} ${d.getDate()}</span><span class="muted">${list.length || ""}</span></h3>`;
     for (const c of list) {
-      const st = new Date(c.starts_at), full = c.taken >= c.capacity, left = c.capacity - c.taken, mine = !adm && c.my_status;
+      const st = new Date(c.starts_at), full = c.taken >= c.capacity, left = c.capacity - c.taken, mine = !adm && c.my_status, past = st < now;
+      const low = !full && left <= Math.max(2, Math.round(c.capacity * 0.2));
+      const s = past ? "past" : mine === "booked" ? "mine" : mine === "waitlist" || mine === "pending" ? "wait" : full ? "full" : low ? "low" : "open";
       const info = adm ? `${c.taken}/${c.capacity} inscrits${c.waiting ? " · " + c.waiting + " en attente" : ""}`
-        : mine === "waitlist" ? "Sur liste d'attente" : mine === "booked" ? "Tu es inscrit·e" : mine === "pending" ? "Paiement en cours" : full ? "Complet · liste d'attente" : plural(left, "place libre", "places libres");
-      h += `<button class="cls ${full ? "full" : ""} ${mine ? "mine" : ""} ${st < now ? "past" : ""}" data-${adm ? "roster" : "c"}="${c.id}"><b>${hm(st)}</b><span class="t">${esc(c.type)}</span><small>${esc(c.coach)} · ${c.duration_min} min · ${eur(c.price_cents)}</small><small>${info}</small><div class="meter"><i style="width:${Math.min(100, (c.taken / c.capacity) * 100)}%"></i></div></button>`;
+        : past ? (mine === "booked" ? "Terminée · tu y étais" : "Terminée")
+        : mine === "waitlist" ? "Liste d'attente" : mine === "booked" ? "Inscrit·e" : mine === "pending" ? "Paiement en cours" : full ? "Complet · liste d'attente" : low ? (left === 1 ? "Dernière place" : `Plus que ${left} places`) : plural(left, "place libre", "places libres");
+      h += `<button class="cls s-${s}" data-${adm ? "roster" : "c"}="${c.id}"><b>${hm(st)}</b><span class="t">${esc(c.type)}</span><small>${esc(c.coach)} · ${c.duration_min} min · ${eur(c.price_cents)}</small><span class="st">${info}</span><div class="meter"><i style="width:${Math.min(100, (c.taken / c.capacity) * 100)}%"></i></div></button>`;
     }
     h += "</div>";
   }
@@ -56,7 +59,7 @@ function grid(from, adm) {
 }
 async function vPlanning() {
   const from = await loadWeek(S.week), p = S.profile;
-  return `<div class="bar"><button class="btn ghost sm" id="wp" ${S.week <= 0 ? "disabled" : ""}>← Préc.</button><strong>Semaine du ${from.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</strong><button class="btn ghost sm" id="wn" ${S.week >= 4 ? "disabled" : ""}>Suiv. →</button>
+  return `<div class="bar"><button class="btn ghost sm" id="wp" ${S.week <= 0 ? "disabled" : ""}>← Préc.</button><strong>Semaine du ${from.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</strong><button class="btn ghost sm" id="wn" ${S.week >= 4 ? "disabled" : ""}>Suiv. →</button><span class="legend"><span class="s-open">Places libres</span><span class="s-low">Dernières places</span><span class="s-full">Complet</span><span class="s-mine">Inscrit·e</span></span>
   <span class="muted" style="margin-left:auto">${p ? esc(p.first_name || p.email) + " · " + plural(p.credits, "crédit") : `<button class="btn ghost sm" id="goLogin">Se connecter</button>`}</span></div>
   ${S.schedule.length ? `<div class="week">${grid(from, false)}</div>` : '<p class="empty-state">Pas encore de séance publiée cette semaine.</p>'}`;
 }
@@ -161,7 +164,7 @@ async function aPlan() {
 }
 function classForm(c) {
   const d = c ? new Date(c.starts_at) : (() => { const x = addD(monday(new Date()), S.adminWeek * 7); x.setHours(18, 30); return x; })();
-  const v = c || { type: "Full Body", coach: "", duration_min: 45, capacity: S.settings.machines || 10, price_cents: 3200 };
+  const v = c || { type: "Full Body", coach: "Zoé", duration_min: 45, capacity: S.settings.machines || 10, price_cents: 3200 };
   open(`<div class="dh"><h2>${c ? "Modifier la séance" : "Nouvelle séance"}</h2></div><div class="db"><form id="cf" data-id="${c ? c.id : ""}"><div class="row2"><div><label for="c_date">Date</label><input id="c_date" type="date" required value="${ymd(d)}"></div><div><label for="c_time">Heure</label><input id="c_time" type="time" required value="${hm(d)}"></div></div>
   <div class="row2"><div><label for="c_type">Cours</label><input id="c_type" required list="types" value="${esc(v.type)}"><datalist id="types">${Object.keys(TYPES).map((t) => `<option value="${t}">`).join("")}</datalist></div><div><label for="c_coach">Coach</label><input id="c_coach" value="${esc(v.coach)}"></div></div>
   <div class="row2"><div><label for="c_dur">Durée (min)</label><input id="c_dur" type="number" min="10" step="5" value="${v.duration_min}"></div><div><label for="c_cap">Machines</label><input id="c_cap" type="number" min="1" value="${v.capacity}"></div><div><label for="c_price">Prix à l'unité (€)</label><input id="c_price" type="number" min="0" step="0.5" value="${v.price_cents / 100}"></div></div></form></div>
