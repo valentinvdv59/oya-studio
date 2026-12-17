@@ -1,7 +1,7 @@
 // Mode démo : même interface que api-supabase.js, données d'exemple gardées dans le navigateur.
 // Les règles (crédits, liste d'attente, annulation tardive) reprennent celles de la base Supabase.
 
-const KEY = "oya-demo-v7";
+const KEY = "oya-demo-v8";
 const DAY = 864e5;
 const uid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
 const pad = (n) => String(n).padStart(2, "0");
@@ -110,10 +110,10 @@ function seed() {
   }
   // Charges, comptes et opérations bancaires d'exemple
   const s0 = ymd(addD(start, -40)).slice(0, 8) + "01";
-  const expenses = [
-    ["Loyer du local", "Loyer du local", 900, "monthly"], ["Provision de charges", "Charges locatives", 250, "monthly"], ["Megaformers (entretien et frais)", "Machines (crédit-bail ou location)", 50, "monthly"],
-    ["Électricité et eau", "Énergie et eau", 230, "monthly"], ["Ménage et serviettes", "Ménage et linge", 320, "monthly"], ["Logiciels, musique, téléphone", "Logiciels et abonnements", 95, "monthly"],
-    ["Publicité Instagram", "Marketing et réseaux", 400, "monthly"], ["Expert-comptable", "Comptable et juridique", 150, "monthly"], ["Assurance RC pro et locaux", "Assurance RC pro et locaux", 1100, "yearly"],
+  const expenses = [ // charges réelles du studio
+    ["Loyer du local", "Loyer du local", 900, "monthly"], ["Provision de charges", "Charges locatives", 100, "monthly"], ["Électricité et eau", "Énergie et eau", 100, "monthly"],
+    ["Ménage et serviettes", "Ménage et linge", 100, "monthly"], ["Publicité Instagram", "Marketing et réseaux", 100, "monthly"], ["Logiciels, musique, téléphone", "Logiciels et abonnements", 95, "monthly"],
+    ["Assurance RC pro et locaux", "Assurance RC pro et locaux", 1100, "yearly"], ["Expert-comptable", "Comptable et juridique", 80, "monthly"], ["Location des Megaformers", "Machines (crédit-bail ou location)", 0, "monthly"],
   ].map(([label, category, amount, recurrence]) => ({ id: uid(), label, category, amount, recurrence, date: s0, end_date: null, note: "" }));
   expenses.push({ id: uid(), label: "Aménagement du studio", category: "Travaux et aménagement", amount: 18000, recurrence: "once", date: s0, end_date: null, note: "" });
   const acc = { id: uid(), name: "Compte courant pro", bank: "Banque", opening_balance: 26000, opening_date: s0 }, acc2 = { id: uid(), name: "Épargne", bank: "Banque", opening_balance: 8000, opening_date: s0 };
@@ -122,7 +122,7 @@ function seed() {
   for (let m = new Date(s0); m <= now; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) for (const e of expenses) {
     const first = new Date(e.date + "T12:00"), diff = (m.getFullYear() - first.getFullYear()) * 12 + m.getMonth() - first.getMonth();
     const due = e.recurrence === "monthly" || (e.recurrence === "yearly" && diff % 12 === 0) || (e.recurrence === "once" && diff === 0);
-    const day = new Date(m.getFullYear(), m.getMonth(), 5); if (due && day <= now) tx.push({ id: uid(), account_id: acc.id, date: ymd(day), label: (e.recurrence === "once" ? "VIR " : "PRLV ") + e.label.toUpperCase(), amount: -e.amount, category: e.category });
+    const day = new Date(m.getFullYear(), m.getMonth(), 5); if (due && e.amount && day <= now) tx.push({ id: uid(), account_id: acc.id, date: ymd(day), label: (e.recurrence === "once" ? "VIR " : "PRLV ") + e.label.toUpperCase(), amount: -e.amount, category: e.category });
   }
   return { profiles, classes, bookings, payments, packs, settings: { id: 1, cancel_hours: 12, timezone: "Europe/Paris", machines: 10, about_name: "Zoé", about_role: "Fondatrice et coach Lagree", about_lead: "", about_story: "", about_photo: "", instagram: "", shop_ship: true, shop_shipping_cents: 690, shop_free_from_cents: 6000 }, products, orders, fin: { expenses, accounts: [acc, acc2], bank_tx: tx }, kv: {}, me: null, pendingLogin: null };
 }

@@ -64,8 +64,18 @@ create policy "photos: équipe écrit" on storage.objects for insert with check 
 create policy "photos: équipe modifie" on storage.objects for update using (bucket_id = 'public' and public.is_admin());
 create policy "photos: équipe supprime" on storage.objects for delete using (bucket_id = 'public' and public.is_admin());
 
--- Charges connues du studio au départ (modifiables dans Back office > Charges)
+-- Charges du studio au départ (modifiables dans Back office > Charges)
 insert into public.expenses (label, category, amount, recurrence, date)
-select v.label, v.category, v.amount, 'monthly', date_trunc('month', now())::date
-from (values ('Loyer du local', 'Loyer du local', 900), ('Megaformers (entretien et frais)', 'Machines (crédit-bail ou location)', 50)) as v(label, category, amount)
+select v.label, v.category, v.amount, v.rec, date_trunc('month', now())::date
+from (values
+  ('Loyer du local', 'Loyer du local', 900, 'monthly'),
+  ('Provision de charges', 'Charges locatives', 100, 'monthly'),
+  ('Électricité et eau', 'Énergie et eau', 100, 'monthly'),
+  ('Ménage et serviettes', 'Ménage et linge', 100, 'monthly'),
+  ('Publicité Instagram', 'Marketing et réseaux', 100, 'monthly'),
+  ('Logiciels, musique, téléphone', 'Logiciels et abonnements', 95, 'monthly'),
+  ('Assurance RC pro et locaux', 'Assurance RC pro et locaux', 1100, 'yearly'),
+  ('Expert-comptable', 'Comptable et juridique', 80, 'monthly'),
+  ('Location des Megaformers', 'Machines (crédit-bail ou location)', 0, 'monthly')
+) as v(label, category, amount, rec)
 where not exists (select 1 from public.expenses);
