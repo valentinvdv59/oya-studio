@@ -44,7 +44,7 @@ update profiles set is_admin = true where email = 'ton@email.fr';
 supabase link --project-ref TON_PROJET
 supabase functions deploy create-checkout
 supabase functions deploy stripe-webhook --no-verify-jwt
-supabase secrets set STRIPE_SECRET_KEY=sk_live_xxx SITE_URL=https://ton-domaine.fr
+supabase secrets set STRIPE_SECRET_KEY=sk_live_xxx SITE_URL=https://valentinvdv59.github.io/oya-studio
 ```
 3. Stripe > **Développeurs > Webhooks** : ajoute l'adresse `https://TON_PROJET.supabase.co/functions/v1/stripe-webhook` avec les événements `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`. Copie le secret de signature puis :
 ```bash
@@ -53,14 +53,17 @@ supabase secrets set STRIPE_WEBHOOK_SECRET=whsec_xxx
 4. Active Apple Pay et Google Pay dans Stripe > Paramètres > Moyens de paiement.
 
 ### 4. Hébergement
-Le site est fait de fichiers statiques, hébergés gratuitement sur Cloudflare Workers depuis le dépôt privé. Le fichier `wrangler.jsonc` est déjà prêt, et `.assetsignore` empêche de servir le README, le dossier `supabase` et le dossier `.git`.
+Le site est fait de fichiers statiques, sans build. Le dépôt est public, donc GitHub Pages l'héberge gratuitement :
 
-1. dash.cloudflare.com > Workers & Pages > Create application > GitHub.
-2. Autoriser Cloudflare sur GitHub et choisir `oya-studio`.
-3. Garder le nom du projet `oya-studio` (il doit être identique à celui de `wrangler.jsonc`), laisser la commande de build vide, garder `npx wrangler deploy`, puis Save and Deploy.
-4. Le lien est de la forme `https://oya-studio.<ton-sous-domaine>.workers.dev`. Chaque envoi sur `main` met le site à jour.
+1. Sur GitHub, dans le dépôt : Settings > Pages.
+2. Source : « Deploy from a branch », branche `main`, dossier `/ (root)`, puis Save.
+3. Au bout d'une minute, le site est en ligne sur `https://valentinvdv59.github.io/oya-studio/`. Chaque envoi sur `main` le met à jour.
 
-Le HTTPS, fourni d'office, est obligatoire pour installer l'app sur le téléphone. Tu pourras brancher ton nom de domaine ensuite (Settings > Domains & Routes).
+Pour Stripe, `SITE_URL` doit alors valoir `https://valentinvdv59.github.io/oya-studio` (sans barre finale), sinon le retour après paiement tombe à côté.
+
+Le HTTPS, fourni d'office, est obligatoire pour installer l'app sur le téléphone. Avec un nom de domaine à toi, tu le renseignes dans Settings > Pages > Custom domain, et `SITE_URL` devient ce domaine.
+
+Variante : Cloudflare Workers (`wrangler.jsonc` et `.assetsignore` sont prêts) si tu repasses le dépôt en privé. Workers & Pages > Create application > GitHub > `oya-studio` > Save and Deploy.
 
 ## Règles métier
 - 1 réservation = 1 crédit, ou paiement de la séance à l'unité par carte.
