@@ -13,28 +13,28 @@ export const CLASSES = {
     level: "Tous niveaux", intensity: 4,
     pitch: "Le cours signature du studio. Tout le corps passe sur le Megaformer, des jambes aux épaules, avec un passage appuyé sur la sangle abdominale. Les mouvements sont lents, le muscle reste sous tension du début à la fin de chaque bloc.",
     zones: { quadriceps: 3, fessiers: 3, abdos: 3, obliques: 2, ischios: 2, adducteurs: 2, epaules: 2, bras: 2, dos: 2, pectoraux: 1, lombaires: 1, mollets: 1 },
-    flow: [["Mise en route sur la machine", 5], ["Bas du corps : fentes et squats sur le chariot", 15], ["Gainage, abdos et obliques", 12], ["Haut du corps et bras", 8], ["Étirements", 5]],
+    flow: [["Mise en route sur la machine", 5], ["Bas du corps : fentes et squats sur le chariot", 17], ["Gainage, abdos et obliques", 13], ["Haut du corps et bras", 10]],
   },
   "Express": {
     sub: "30 minutes intenses",
     level: "Intermédiaire", intensity: 5,
     pitch: "Une séance courte et dense, pensée pour la pause déjeuner. Les blocs s'enchaînent sans temps mort : jambes, fessiers et abdos travaillent jusqu'à la fatigue musculaire, sans jamais sauter ni courir.",
     zones: { fessiers: 3, quadriceps: 3, abdos: 3, obliques: 2, ischios: 2, adducteurs: 2, epaules: 2, bras: 1, dos: 1, mollets: 1 },
-    flow: [["Mise en route", 3], ["Jambes et fessiers", 12], ["Gainage et abdos", 10], ["Étirements", 5]],
+    flow: [["Mise en route", 3], ["Jambes et fessiers", 12], ["Gainage et abdos", 10], ["Bras et épaules", 5]],
   },
   "Core & Abs": {
     sub: "Sangle abdominale et gainage",
     level: "Intermédiaire", intensity: 4,
     pitch: "Tout se joue au centre du corps : abdominaux profonds, obliques et bas du dos. Planches, rotations et gainage dynamique sur le chariot, pour une sangle solide qui protège le dos au quotidien.",
     zones: { abdos: 3, obliques: 3, lombaires: 2, dos: 2, epaules: 2, fessiers: 1, adducteurs: 1, bras: 1, quadriceps: 1 },
-    flow: [["Mise en route et respiration", 5], ["Planches et gainage", 15], ["Obliques et rotations", 12], ["Bas du dos et fessiers", 8], ["Étirements", 5]],
+    flow: [["Mise en route et respiration", 5], ["Planches et gainage", 15], ["Obliques et rotations", 13], ["Bas du dos et fessiers", 12]],
   },
   "Débutant": {
     sub: "Les bases, en douceur",
     level: "Débutant", intensity: 2,
-    pitch: "Le meilleur point de départ. Zoé présente la machine, les réglages des ressorts et les positions de base, puis on enchaîne les mouvements clés du Lagree à un rythme plus posé. Idéal pour une première séance ou une reprise.",
+    pitch: "Le meilleur point de départ. Zoé présente la machine et les ressorts en 5 minutes, puis c'est une vraie séance, à fond. Idéal pour une première fois ou une reprise.",
     zones: { quadriceps: 2, fessiers: 2, abdos: 2, obliques: 1, ischios: 1, adducteurs: 1, epaules: 1, bras: 1, dos: 1, mollets: 1 },
-    flow: [["Découverte du Megaformer et des ressorts", 10], ["Mouvements de base du bas du corps", 15], ["Gainage", 12], ["Étirements et questions", 8]],
+    flow: [["Prise en main du Megaformer et des ressorts", 5], ["Bas du corps : fentes et squats sur le chariot", 17], ["Gainage, abdos et obliques", 13], ["Haut du corps et bras", 10]],
   },
 };
 const FALLBACK = { sub: "", level: "Tous niveaux", intensity: 3, pitch: "Une séance de Lagree sur Megaformer : mouvements lents, contrôlés, sans impact, avec le muscle sous tension en continu.", zones: { quadriceps: 2, fessiers: 2, abdos: 2, obliques: 1, epaules: 1, bras: 1, dos: 1 }, flow: [] };
@@ -124,7 +124,7 @@ export const CSS = `
 .flow{list-style:none;margin:0;padding:0;border-left:1px solid var(--line)}
 .flow li{position:relative;display:flex;justify-content:space-between;gap:12px;padding:5px 0 5px 16px;font-size:15px}
 .flow li::before{content:"";position:absolute;left:-4px;top:13px;width:7px;height:7px;border-radius:50%;background:var(--ok)}
-.flow li span:last-child{color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+.flow li span:first-child{min-width:0}.flow li span:last-child{flex:none;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
 .ztags{display:flex;flex-wrap:wrap;gap:6px}.ztags span{font-size:13px;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok);font-weight:500}
 .seats{display:flex;align-items:center;gap:12px;font-size:15px}.seats .meter{flex:1;margin:0;height:6px;border-radius:3px}
 .bring{margin:0;padding-left:18px;font-size:15px}.bring li{margin:2px 0}
