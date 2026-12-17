@@ -1,0 +1,3 @@
+# Stripe appelle le webhook sans jeton Supabase : la sécurité vient de la signature Stripe.
+[functions.stripe-webhook]
+verify_jwt = false
