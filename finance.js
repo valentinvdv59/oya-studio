@@ -155,7 +155,7 @@ function colSVG(items, { fmt = eur, axis = kEur, label = "", line, lineLabel, W 
   if (!items.length) return '<p class="muted">Pas encore de données.</p>';
   const H = W > 700 ? 260 : 270, P = { l: 50, r: 12, t: 24, b: 30 };
   const vals = items.flatMap((i) => [i.v, line ? i[line] : 0]).filter(isFinite);
-  const T = tick(Math.min(0, ...vals), Math.max(1, ...vals) * 1.05), lo = T[0], hi = T.at(-1);
+  const T = tick(Math.min(0, ...vals), (Math.max(0, ...vals) || 1) * 1.05), lo = T[0], hi = T.at(-1);
   const bw = (W - P.l - P.r) / items.length, w = Math.min(24, bw * 0.62), y = (v) => P.t + ((hi - v) / (hi - lo || 1)) * (H - P.t - P.b), y0 = y(0);
   const col = (cx, v) => { const top = y(v), r = Math.min(4, Math.abs(y0 - top) / 2), l = cx - w / 2, R = cx + w / 2;
     return v >= 0 ? `M${l} ${y0}V${top + r}Q${l} ${top} ${l + r} ${top}H${R - r}Q${R} ${top} ${R} ${top + r}V${y0}Z` : `M${l} ${y0}V${top - r}Q${l} ${top} ${l + r} ${top}H${R - r}Q${R} ${top} ${R} ${top - r}V${y0}Z`; };
@@ -293,15 +293,19 @@ export function createFinance({ store, data, ui }) {
       const days = Math.max(0, Math.round((Math.min(+b, +endT) - +a) / DAY));
       let ch = 0; for (let i = 0; i < days; i++) { const t = new Date(a.getFullYear(), a.getMonth(), a.getDate() + i); ch += fixedMonthly(ex, ym(t)) / new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(); }
       const cl = d.classes.filter((c) => c.start >= a && c.start < b), places = sum(cl, (c) => c.taken);
-      return { ttc, ca: ht(ttc), sans: ht(ttc) - fees - cogs, ch, avec: ht(ttc) - fees - cogs - ch, n: cl.length, done: cl.filter((c) => c.start < now).length, places, days };
+      const G = analyse(d, P, a, b, false, 0), val = G.rev, sansV = G.rev - G.fees; // séances données : crédits de pack comptés à leur vraie valeur
+      return { ttc, ca: ht(ttc), sans: ht(ttc) - fees - cogs, ch, avec: ht(ttc) - fees - cogs - ch, val, sansV, avecV: sansV - ch, n: cl.length, done: cl.filter((c) => c.start < now).length, places, days };
     };
     const M = money1(from, R.to), long = (R.to - from) / DAY > 62;
     const steps = []; for (let t = new Date(from); t < R.to; t = long ? new Date(t.getFullYear(), t.getMonth() + 1, 1) : new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1)) steps.push(t);
     const lines = steps.map((t, i) => ({ t, ...money1(t, steps[i + 1] || R.to) })).filter((x) => x.t < endT && (x.n || x.ttc || x.days)).reverse();
     const fmtT = (t) => long ? mLabel(ym(t), true) : t.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
     const td = (v) => `<td class="r ${v < 0 ? "neg" : ""}">${eur(v)}</td>`;
-    const money = `<div class="grid money">${K(eur(M.ca), `de chiffre d'affaires HT · ${eur(M.ttc)} TTC encaissés`)}${K(eur(M.sans), "de marge sans les charges", M.sans < 0 ? "neg" : "")}${K(eur(M.avec), `de marge avec les charges (${eur(M.ch)} de charges)`, M.avec < 0 ? "neg" : "")}${K(M.n, `séances${M.n > M.done ? ` dont ${M.n - M.done} à venir` : ""} · ${M.places} places réservées`)}</div>
-    ${lines.length > 1 ? `<div class="scroll" style="margin-top:16px"><table class="ftable stack"><thead><tr><th>${long ? "Mois" : "Jour"}</th><th class="r">Séances</th><th class="r">Places</th><th class="r">CA HT</th><th class="r">Marge sans charges</th><th class="r">Marge avec charges</th></tr></thead><tbody>${lines.map((x) => `<tr><td data-l="${long ? "Mois" : "Jour"}"><strong>${fmtT(x.t)}</strong></td><td class="r" data-l="Séances">${x.n}</td><td class="r" data-l="Places">${x.places}</td>${td(x.ca).replace("<td", '<td data-l="CA HT"')}${td(x.sans).replace("<td", '<td data-l="Sans charges"')}${td(x.avec).replace("<td", '<td data-l="Avec charges"')}</tr>`).join("")}</tbody><tfoot><tr><td>Total</td><td class="r">${M.n}</td><td class="r">${M.places}</td>${td(M.ca)}${td(M.sans)}${td(M.avec)}</tr></tfoot></table></div>` : ""}`;
+    const money = `<h3 class="sect" style="margin-top:6px">Argent encaissé</h3>
+    <div class="grid money">${K(eur(M.ca), `de chiffre d'affaires HT · ${eur(M.ttc)} TTC`)}${K(eur(M.sans), "de marge sans les charges", M.sans < 0 ? "neg" : "")}${K(eur(M.avec), `de marge avec les charges (${eur(M.ch)} de charges)`, M.avec < 0 ? "neg" : "")}${K(M.n, `séances${M.n > M.done ? ` dont ${M.n - M.done} à venir` : ""} · ${M.places} places réservées`)}</div>
+    <h3 class="sect">Valeur des séances données</h3>
+    <div class="grid money">${K(eur(M.val), `de séances données HT (${M.done} séances)`)}${K(eur(M.sansV), "de marge sans les charges", M.sansV < 0 ? "neg" : "")}${K(eur(M.avecV), "de marge avec les charges", M.avecV < 0 ? "neg" : "")}${K(eur(M.done ? M.val / M.done : NaN), "rapportés en moyenne par séance")}</div>
+    ${lines.length > 1 ? `<div class="scroll" style="margin-top:16px"><table class="ftable stack"><thead><tr><th>${long ? "Mois" : "Jour"}</th><th class="r">Séances</th><th class="r">Places</th><th class="r">Encaissé HT</th><th class="r">Marge encaissé<br><small>avec charges</small></th><th class="r">Séances données HT</th><th class="r">Marge séances<br><small>avec charges</small></th></tr></thead><tbody>${lines.map((x) => `<tr><td data-l="${long ? "Mois" : "Jour"}"><strong>${fmtT(x.t)}</strong></td><td class="r" data-l="Séances">${x.n}</td><td class="r" data-l="Places">${x.places}</td>${td(x.ca).replace("<td", '<td data-l="Encaissé HT"')}${td(x.avec).replace("<td", '<td data-l="Marge encaissé"')}${td(x.val).replace("<td", '<td data-l="Séances données"')}${td(x.avecV).replace("<td", '<td data-l="Marge séances"')}</tr>`).join("")}</tbody><tfoot><tr><td>Total</td><td class="r">${M.n}</td><td class="r">${M.places}</td>${td(M.ca)}${td(M.avec)}${td(M.val)}${td(M.avecV)}</tr></tfoot></table></div>` : ""}`;
     const charts = `<div class="cgrid">${first || CC("Remplissage semaine par semaine", "", lineSVG(wpts, { fmt: pct, axis: pct, lo: 0, hi: 1, ref: isFinite(beFill) ? { v: beFill, l: "Seuil" } : null, label: "Remplissage par semaine" }))}
       ${CC("Chiffre d'affaires HT par mois", "", colSVG(caM, { label: "Chiffre d'affaires HT par mois" }))}</div>
       <div class="cgrid">${CC("D'où vient le CA (HT)", "", barsHTML(mix))}
