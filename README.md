@@ -55,9 +55,9 @@ supabase secrets set STRIPE_WEBHOOK_SECRET=whsec_xxx
 ### 4. Hébergement
 Le site est fait de fichiers statiques, hébergés gratuitement sur Cloudflare Workers depuis le dépôt privé. Le fichier `wrangler.jsonc` est déjà prêt, et `.assetsignore` empêche de servir le README, le dossier `supabase` et le dossier `.git`.
 
-1. dash.cloudflare.com > Workers & Pages > Create application > Import a repository.
-2. Connecter GitHub et choisir `oya-studio`.
-3. Laisser la commande de build vide et garder la commande de déploiement `npx wrangler deploy`. Valider.
+1. dash.cloudflare.com > Workers & Pages > Create application > GitHub.
+2. Autoriser Cloudflare sur GitHub et choisir `oya-studio`.
+3. Garder le nom du projet `oya-studio` (il doit être identique à celui de `wrangler.jsonc`), laisser la commande de build vide, garder `npx wrangler deploy`, puis Save and Deploy.
 4. Le lien est de la forme `https://oya-studio.<ton-sous-domaine>.workers.dev`. Chaque envoi sur `main` met le site à jour.
 
 Le HTTPS, fourni d'office, est obligatoire pour installer l'app sur le téléphone. Tu pourras brancher ton nom de domaine ensuite (Settings > Domains & Routes).
