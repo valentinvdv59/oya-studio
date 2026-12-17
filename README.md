@@ -53,7 +53,14 @@ supabase secrets set STRIPE_WEBHOOK_SECRET=whsec_xxx
 4. Active Apple Pay et Google Pay dans Stripe > Paramètres > Moyens de paiement.
 
 ### 4. Hébergement
-Le site est fait de fichiers statiques : GitHub Pages (Settings > Pages > branche `main`, dossier racine), Netlify ou Vercel conviennent, avec ton nom de domaine. Le HTTPS est obligatoire pour l'installation sur téléphone.
+Le site est fait de fichiers statiques, hébergés gratuitement sur Cloudflare Workers depuis le dépôt privé. Le fichier `wrangler.jsonc` est déjà prêt, et `.assetsignore` empêche de servir le README, le dossier `supabase` et le dossier `.git`.
+
+1. dash.cloudflare.com > Workers & Pages > Create application > Import a repository.
+2. Connecter GitHub et choisir `oya-studio`.
+3. Laisser la commande de build vide et garder la commande de déploiement `npx wrangler deploy`. Valider.
+4. Le lien est de la forme `https://oya-studio.<ton-sous-domaine>.workers.dev`. Chaque envoi sur `main` met le site à jour.
+
+Le HTTPS, fourni d'office, est obligatoire pour installer l'app sur le téléphone. Tu pourras brancher ton nom de domaine ensuite (Settings > Domains & Routes).
 
 ## Règles métier
 - 1 réservation = 1 crédit, ou paiement de la séance à l'unité par carte.

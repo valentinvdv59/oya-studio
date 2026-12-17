@@ -1,0 +1,6 @@
+{
+  // Hébergement de l'app sur Cloudflare Workers (fichiers statiques, sans build).
+  "name": "oya-studio",
+  "compatibility_date": "2026-12-17",
+  "assets": { "directory": "." }
+}
