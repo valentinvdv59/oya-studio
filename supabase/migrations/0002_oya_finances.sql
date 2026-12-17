@@ -63,3 +63,9 @@ create policy "photos: lecture" on storage.objects for select using (bucket_id =
 create policy "photos: équipe écrit" on storage.objects for insert with check (bucket_id = 'public' and public.is_admin());
 create policy "photos: équipe modifie" on storage.objects for update using (bucket_id = 'public' and public.is_admin());
 create policy "photos: équipe supprime" on storage.objects for delete using (bucket_id = 'public' and public.is_admin());
+
+-- Charges connues du studio au départ (modifiables dans Back office > Charges)
+insert into public.expenses (label, category, amount, recurrence, date)
+select v.label, v.category, v.amount, 'monthly', date_trunc('month', now())::date
+from (values ('Loyer du local', 'Loyer du local', 900), ('Megaformers (entretien et frais)', 'Machines (crédit-bail ou location)', 50)) as v(label, category, amount)
+where not exists (select 1 from public.expenses);

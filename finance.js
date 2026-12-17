@@ -224,6 +224,7 @@ export const CSS = `.fbar{display:grid;grid-template-columns:minmax(0,12em) minm
 .hscale{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mut);margin-top:10px}.hscale i{width:160px;height:10px;border-radius:5px;background:linear-gradient(90deg,color-mix(in srgb,var(--heat) 6%,var(--card)),var(--heat))}
 .pdates{display:inline-flex;align-items:center;gap:8px;margin-left:auto}.pdates label{margin:0;font-size:14px;color:var(--mut)}.pdates input{width:auto;min-height:36px;padding:4px 10px}
 @media(max-width:700px){.pbar{flex-wrap:wrap}.pdates{margin-left:0;width:100%}.pdates input{flex:1;min-width:0}}
+.money.g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
 .cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;margin-top:18px}`;
 
 /* ===================== Module ===================== */
@@ -292,20 +293,23 @@ export function createFinance({ store, data, ui }) {
       const cogs = sum((d.shop || []).filter((o) => o.at >= a && o.at < b), (o) => o.cogs);
       const days = Math.max(0, Math.round((Math.min(+b, +endT) - +a) / DAY));
       let ch = 0; for (let i = 0; i < days; i++) { const t = new Date(a.getFullYear(), a.getMonth(), a.getDate() + i); ch += fixedMonthly(ex, ym(t)) / new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(); }
-      const cl = d.classes.filter((c) => c.start >= a && c.start < b), places = sum(cl, (c) => c.taken);
+      const cl = d.classes.filter((c) => c.start >= a && c.start < b), places = sum(cl, (c) => c.taken), cap = sum(cl, (c) => c.cap);
+      const past = cl.filter((c) => c.start < now), ids = new Set(past.map((c) => c.id)), placesDone = sum(past, (c) => c.taken), came = d.bookings.filter((x) => ids.has(x.classId) && x.status === "booked" && x.checkin).length;
       const G = analyse(d, P, a, b, false, 0), val = G.rev, sansV = G.rev - G.fees; // séances données : crédits de pack comptés à leur vraie valeur
-      return { ttc, ca: ht(ttc), sans: ht(ttc) - fees - cogs, ch, avec: ht(ttc) - fees - cogs - ch, val, sansV, avecV: sansV - ch, n: cl.length, done: cl.filter((c) => c.start < now).length, places, days };
+      return { ttc, ca: ht(ttc), sans: ht(ttc) - fees - cogs, ch, avec: ht(ttc) - fees - cogs - ch, val, sansV, avecV: sansV - ch, n: cl.length, done: past.length, places, cap, placesDone, came, days };
     };
     const M = money1(from, R.to), long = (R.to - from) / DAY > 62;
     const steps = []; for (let t = new Date(from); t < R.to; t = long ? new Date(t.getFullYear(), t.getMonth() + 1, 1) : new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1)) steps.push(t);
     const lines = steps.map((t, i) => ({ t, ...money1(t, steps[i + 1] || R.to) })).filter((x) => x.t < endT && (x.n || x.ttc || x.days)).reverse();
     const fmtT = (t) => long ? mLabel(ym(t), true) : t.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
     const td = (v) => `<td class="r ${v < 0 ? "neg" : ""}">${eur(v)}</td>`;
-    const money = `<h3 class="sect" style="margin-top:6px">Argent encaissé</h3>
-    <div class="grid money">${K(eur(M.ca), `de chiffre d'affaires HT · ${eur(M.ttc)} TTC`)}${K(eur(M.sans), "de marge sans les charges", M.sans < 0 ? "neg" : "")}${K(eur(M.avec), `de marge avec les charges (${eur(M.ch)} de charges)`, M.avec < 0 ? "neg" : "")}${K(M.n, `séances${M.n > M.done ? ` dont ${M.n - M.done} à venir` : ""} · ${M.places} places réservées`)}</div>
-    <h3 class="sect">Valeur des séances données</h3>
-    <div class="grid money">${K(eur(M.val), `de séances données HT (${M.done} séances)`)}${K(eur(M.sansV), "de marge sans les charges", M.sansV < 0 ? "neg" : "")}${K(eur(M.avecV), "de marge avec les charges", M.avecV < 0 ? "neg" : "")}${K(eur(M.done ? M.val / M.done : NaN), "rapportés en moyenne par séance")}</div>
-    ${lines.length > 1 ? `<div class="scroll" style="margin-top:16px"><table class="ftable stack"><thead><tr><th>${long ? "Mois" : "Jour"}</th><th class="r">Séances</th><th class="r">Places</th><th class="r">Encaissé HT</th><th class="r">Marge encaissé<br><small>avec charges</small></th><th class="r">Séances données HT</th><th class="r">Marge séances<br><small>avec charges</small></th></tr></thead><tbody>${lines.map((x) => `<tr><td data-l="${long ? "Mois" : "Jour"}"><strong>${fmtT(x.t)}</strong></td><td class="r" data-l="Séances">${x.n}</td><td class="r" data-l="Places">${x.places}</td>${td(x.ca).replace("<td", '<td data-l="Encaissé HT"')}${td(x.avec).replace("<td", '<td data-l="Marge encaissé"')}${td(x.val).replace("<td", '<td data-l="Séances données"')}${td(x.avecV).replace("<td", '<td data-l="Marge séances"')}</tr>`).join("")}</tbody><tfoot><tr><td>Total</td><td class="r">${M.n}</td><td class="r">${M.places}</td>${td(M.ca)}${td(M.avec)}${td(M.val)}${td(M.avecV)}</tr></tfoot></table></div>` : ""}`;
+    const money = `<h3 class="sect" style="margin-top:6px">Séances</h3>
+    <div class="grid money">${K(M.n, "séances au planning")}${K(M.done, `séances faites · ${M.placesDone} clientes inscrites, ${M.came} venues`)}${K(M.n - M.done, "séances à venir")}${K(M.places, `places réservées sur ${M.cap} (${pct(M.places / M.cap)})`)}</div>
+    <h3 class="sect">Argent encaissé</h3>
+    <div class="grid money g3">${K(eur(M.ca), `de chiffre d'affaires HT · ${eur(M.ttc)} TTC`)}${K(eur(M.sans), "de marge sans les charges", M.sans < 0 ? "neg" : "")}${K(eur(M.avec), `de marge avec les charges (${eur(M.ch)} de charges)`, M.avec < 0 ? "neg" : "")}</div>
+    <h3 class="sect">Ce que rapportent les séances faites</h3>
+    <div class="grid money">${K(eur(M.val), `HT pour les ${M.done} séances faites (packs comptés au prix réel)`)}${K(eur(M.sansV), "de marge sans les charges", M.sansV < 0 ? "neg" : "")}${K(eur(M.avecV), "de marge avec les charges", M.avecV < 0 ? "neg" : "")}${K(eur(M.done ? M.val / M.done : NaN), "en moyenne par séance faite")}</div>
+    ${lines.length > 1 ? `<div class="scroll" style="margin-top:16px"><table class="ftable stack"><thead><tr><th>${long ? "Mois" : "Jour"}</th><th class="r">Séances<br><small>faites / prévues</small></th><th class="r">Places<br><small>réservées</small></th><th class="r">Encaissé HT</th><th class="r">Marge encaissé<br><small>avec charges</small></th><th class="r">Séances faites HT</th><th class="r">Marge séances<br><small>avec charges</small></th></tr></thead><tbody>${lines.map((x) => `<tr><td data-l="${long ? "Mois" : "Jour"}"><strong>${fmtT(x.t)}</strong></td><td class="r" data-l="Séances faites / prévues">${x.done} / ${x.n}</td><td class="r" data-l="Places réservées">${x.places}</td>${td(x.ca).replace("<td", '<td data-l="Encaissé HT"')}${td(x.avec).replace("<td", '<td data-l="Marge encaissé"')}${td(x.val).replace("<td", '<td data-l="Séances faites HT"')}${td(x.avecV).replace("<td", '<td data-l="Marge séances"')}</tr>`).join("")}</tbody><tfoot><tr><td>Total</td><td class="r">${M.done} / ${M.n}</td><td class="r">${M.places}</td>${td(M.ca)}${td(M.avec)}${td(M.val)}${td(M.avecV)}</tr></tfoot></table></div>` : ""}`;
     const charts = `<div class="cgrid">${first || CC("Remplissage semaine par semaine", "", lineSVG(wpts, { fmt: pct, axis: pct, lo: 0, hi: 1, ref: isFinite(beFill) ? { v: beFill, l: "Seuil" } : null, label: "Remplissage par semaine" }))}
       ${CC("Chiffre d'affaires HT par mois", "", colSVG(caM, { label: "Chiffre d'affaires HT par mois" }))}</div>
       <div class="cgrid">${CC("D'où vient le CA (HT)", "", barsHTML(mix))}

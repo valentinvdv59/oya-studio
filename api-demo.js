@@ -1,7 +1,7 @@
 // Mode démo : même interface que api-supabase.js, données d'exemple gardées dans le navigateur.
 // Les règles (crédits, liste d'attente, annulation tardive) reprennent celles de la base Supabase.
 
-const KEY = "oya-demo-v6";
+const KEY = "oya-demo-v7";
 const DAY = 864e5;
 const uid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
 const pad = (n) => String(n).padStart(2, "0");
@@ -111,7 +111,7 @@ function seed() {
   // Charges, comptes et opérations bancaires d'exemple
   const s0 = ymd(addD(start, -40)).slice(0, 8) + "01";
   const expenses = [
-    ["Loyer du local", "Loyer du local", 2800, "monthly"], ["Provision de charges", "Charges locatives", 250, "monthly"], ["Location des Megaformers", "Machines (crédit-bail ou location)", 1450, "monthly"],
+    ["Loyer du local", "Loyer du local", 900, "monthly"], ["Provision de charges", "Charges locatives", 250, "monthly"], ["Megaformers (entretien et frais)", "Machines (crédit-bail ou location)", 50, "monthly"],
     ["Électricité et eau", "Énergie et eau", 230, "monthly"], ["Ménage et serviettes", "Ménage et linge", 320, "monthly"], ["Logiciels, musique, téléphone", "Logiciels et abonnements", 95, "monthly"],
     ["Publicité Instagram", "Marketing et réseaux", 400, "monthly"], ["Expert-comptable", "Comptable et juridique", 150, "monthly"], ["Assurance RC pro et locaux", "Assurance RC pro et locaux", 1100, "yearly"],
   ].map(([label, category, amount, recurrence]) => ({ id: uid(), label, category, amount, recurrence, date: s0, end_date: null, note: "" }));
