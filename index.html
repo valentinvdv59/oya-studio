@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>OYA Studio</title>
-<meta name="claude:search" content="Application web installable d'un studio de Lagree : planning des séances sur Megaformer, réservation, packs de crédits et paiement en ligne, page de présentation de la fondatrice. Le back office gère le planning, les inscrits, les clients, et le pilotage économique : remplissage, rentabilité des créneaux et des coachs, cohortes de membres, charges, banque, compte de résultat et prévisionnel. Esthétique zen, pierre et sauge, avec un ensō et une ombre de palme.">
+<meta name="claude:search" content="Application web installable d'un studio de Lagree : planning des séances sur Megaformer, réservation, packs de crédits et paiement en ligne, boutique d'accessoires et de produits zen, page de présentation de la fondatrice. Le back office gère le planning, les inscrits, les clients, et le pilotage économique : remplissage, rentabilité des créneaux, cohortes de membres, charges, banque, compte de résultat et prévisionnel. Esthétique zen, pierre et sauge, avec un ensō et une ombre de palme.">
 <meta name="description" content="OYA Studio, Lagree sur Megaformer : planning, réservation et paiement en ligne.">
 <meta name="theme-color" content="#ebe5da">
 <link rel="manifest" href="manifest.webmanifest">
@@ -21,7 +21,7 @@
 <body>
 <div class="demo" id="demoBar" hidden>Démo : données d'exemple enregistrées dans ce navigateur, paiements simulés.</div>
 <header><div class="wrap"><a class="logo" href="#planning"><b>OYA</b><span>STUDIO</span></a>
-<nav id="nav"><a href="#planning">Planning</a><a href="#tarifs">Tarifs</a><a href="#about">À propos</a><a href="#compte">Mon espace</a><a href="#admin" id="navAdmin" hidden>Back office</a></nav></div></header>
+<nav id="nav"><a href="#planning">Planning</a><a href="#tarifs">Tarifs</a><a href="#boutique">Boutique</a><a href="#about">À propos</a><a href="#compte">Mon espace</a><a href="#admin" id="navAdmin" hidden>Back office</a></nav></div></header>
 <div class="hero"><div class="wrap hg"><div><h1 id="ht">Ralentir pour se renforcer.</h1><p id="hp">Le Lagree sur Megaformer : des mouvements lents, sous tension, sans impact.</p><a class="btn cta" href="#planning" id="cta">Voir les créneaux</a></div>
 <svg viewBox="0 0 560 380" role="img" aria-label="Ensō tracé au pinceau, traversé par l'ombre d'une palme">
 <defs><filter id="soft" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="3.2"/></filter><radialGradient id="glow"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
@@ -34,6 +34,7 @@
 <footer><div class="wrap"><span>OYA Studio · Lagree</span><button class="btn ghost sm inst" id="install">Installer l'app</button></div></footer>
 <dialog id="dlg"></dialog>
 <div class="toast" id="toast" role="status"></div>
+<button class="cartbtn" id="cartBtn" hidden aria-label="Voir mon panier">Panier <b>0</b></button>
 <script src="config.js"></script>
 <script type="module" src="app.js"></script>
 </body>

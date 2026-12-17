@@ -1,4 +1,4 @@
-// Reçoit les notifications Stripe : valide le paiement (crédits ou réservation) ou libère la place.
+// Reçoit les notifications Stripe : valide le paiement (crédits, réservation ou commande) ou libère la place et le stock.
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import { verifyStripeSignature } from "./verify.ts";
 
@@ -23,6 +23,11 @@ Deno.serve(async (req) => {
     case "checkout.session.async_payment_succeeded":
       if (s.payment_status !== "paid") break; // paiement différé : on attend async_payment_succeeded
       res = await db.rpc("complete_payment", { p_payment: paymentId, p_session: s.id });
+      // commande livrée : on garde l'adresse saisie sur la page Stripe
+      const ship = s.collected_information?.shipping_details ?? s.shipping_details;
+      if (!res.error && s.metadata?.order_id && ship) {
+        await db.from("orders").update({ shipping_address: { ...ship, phone: s.customer_details?.phone ?? null } }).eq("id", s.metadata.order_id);
+      }
       break;
     case "checkout.session.expired":
     case "checkout.session.async_payment_failed":

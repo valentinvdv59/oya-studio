@@ -24,7 +24,7 @@ Les règles sensibles (débit des crédits, places, paiements) sont exécutées 
 
 ### 1. Supabase (base et comptes)
 1. Crée un projet sur supabase.com (région Europe).
-2. **SQL Editor** : colle et exécute `supabase/migrations/0001_init.sql`, puis `0002_oya_finances.sql`.
+2. **SQL Editor** : colle et exécute `supabase/migrations/0001_init.sql`, puis `0002_oya_finances.sql`, puis `0003_boutique.sql` (boutique : produits, tailles et stock, commandes). Frais de port et seuil de livraison offerte : colonnes `shop_shipping_cents` et `shop_free_from_cents` de la table `settings`.
 3. **Authentication > Emails > Templates > Magic Link** : remplace le contenu par un message qui contient le code, par exemple :
    `Ton code de connexion OYA : {{ .Token }}`
 4. **Authentication > URL Configuration** : mets l'adresse du site dans *Site URL*.

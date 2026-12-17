@@ -1,4 +1,5 @@
-import { createFinance, CSS as FCSS } from "./finance.js";
+import { createFinance, barsHTML, CSS as FCSS } from "./finance.js";
+import { createShop, CSS as SCSS } from "./shop.js";
 import { info as classInfo, bodyMap, zoneList, CLASSES, CSS as CCSS } from "./classes.js";
 
 const cfg = window.OYA_CONFIG || {};
@@ -30,8 +31,9 @@ async function busy(btn, fn) { if (btn) btn.disabled = true; try { return await 
 /* ---------- État ---------- */
 const S = { profile: null, settings: {}, packs: [], week: 0, adminWeek: 0, group: "gestion", tab: "pilotage", schedule: [], pendingClass: null, q: "", clientRows: [], payRows: [] };
 const isAdmin = () => !!S.profile?.is_admin;
+const shop = createShop({ api, S, open: (h) => open(h), close: () => dlg.close(), toast, loginDialog: () => loginDialog(), pay: (...a) => pay(...a), render: () => render(), eur, esc, fmtD, bars: (items, fmt) => barsHTML(items, fmt) });
 const fin = createFinance({ store: api.store, data: api.financeData, ui: { open, close: () => dlg.close(), toast, rerender: () => render() } });
-document.head.insertAdjacentHTML("beforeend", `<style>${FCSS}${CCSS}</style>`);
+document.head.insertAdjacentHTML("beforeend", `<style>${FCSS}${CCSS}${SCSS}</style>`);
 
 async function loadProfile() { S.profile = await api.profile(); $("#navAdmin").hidden = !isAdmin(); }
 async function loadRefs() { [S.settings, S.packs] = await Promise.all([api.settings(), api.packs()]); }
@@ -83,7 +85,7 @@ function classDialog(c) {
   } else {
     act = `<div class="paybox">${p.credits > 0 ? `<label class="opt"><input type="radio" name="pay" value="credit" checked> Utiliser 1 crédit (il t'en reste ${p.credits})</label>` : ""}
       <label class="opt"><input type="radio" name="pay" value="card" ${p.credits > 0 ? "" : "checked"}> Payer la séance : ${eur(c.price_cents)}</label>
-      <p class="note">Paiement sécurisé par Stripe : carte, Apple Pay, Google Pay. Les packs reviennent moins cher : <a href="#tarifs" data-close>voir les tarifs</a>.</p></div>`;
+      <p class="note">Paiement sécurisé Stripe · <a href="#tarifs" data-close>packs moins chers</a></p></div>`;
     foot += `<button class="btn hot" id="doBook" data-c="${c.id}">Réserver</button>`;
   }
   const body = `<div class="cd-head"><h2>${esc(c.type)}</h2><div class="when">${fmtD(st)} · ${hm(st)} à ${hm(en)} · avec ${esc(c.coach)}</div>
@@ -103,7 +105,7 @@ function classDialog(c) {
 function loginDialog(afterClass) {
   S.pendingClass = afterClass || null;
   open(`<div class="dh"><h2>Connexion</h2><div>Pas de mot de passe : tu reçois un code par e-mail.</div></div><div class="db">
-  ${api.demo ? `<div class="card" style="padding:14px 16px;margin-bottom:6px"><strong>Mode démo</strong><p class="note" style="margin:4px 0 10px">Aucun e-mail n'est envoyé. Entre n'importe quelle adresse, ou essaie un compte tout prêt :</p><div class="bar" style="margin:0"><button class="btn ghost sm" data-demo="client">Cliente démo</button><button class="btn ghost sm" data-demo="admin">Gérante du studio</button></div></div>` : ""}
+  ${api.demo ? `<div class="card" style="padding:14px 16px;margin-bottom:6px"><strong>Mode démo</strong><p class="note" style="margin:4px 0 10px">Code : 123456</p><div class="bar" style="margin:0"><button class="btn ghost sm" data-demo="client">Cliente démo</button><button class="btn ghost sm" data-demo="admin">Gérante du studio</button></div></div>` : ""}
   <form id="loginF"><label for="l_email">E-mail</label><input id="l_email" type="email" required autocomplete="email" placeholder="prenom@exemple.fr">
   <details style="margin-top:12px"><summary class="muted">Première visite ? Ajoute ton nom</summary><div class="row2"><div><label for="l_first">Prénom</label><input id="l_first" autocomplete="given-name"></div><div><label for="l_last">Nom</label><input id="l_last" autocomplete="family-name"></div></div><label for="l_tel">Téléphone</label><input id="l_tel" type="tel" autocomplete="tel"></details>
   <button class="btn hot" style="margin-top:18px;width:100%">Recevoir mon code</button></form></div>`);
@@ -116,7 +118,8 @@ function codeDialog(email, hint) {
 }
 async function afterLogin() {
   await loadProfile(); dlg.close(); toast("Bienvenue " + (S.profile?.first_name || ""));
-  if (S.pendingClass) { location.hash = "#planning"; await render(); const c = S.schedule.find((x) => x.id === S.pendingClass); S.pendingClass = null; if (c) classDialog(c); }
+  if (S.pendingCart) { S.pendingCart = false; await render(); shop.cartDialog(); }
+  else if (S.pendingClass) { location.hash = "#planning"; await render(); const c = S.schedule.find((x) => x.id === S.pendingClass); S.pendingClass = null; if (c) classDialog(c); }
   else render();
 }
 
@@ -124,7 +127,7 @@ async function afterLogin() {
 async function pay(kind, ref, back) {
   const r = await api.checkout(kind, ref, back);
   if (r?.url) { location.href = r.url; return; }
-  if (r?.demo) open(`<div class="dh"><h2>Paiement</h2><div>${esc(r.label)}</div></div><div class="db"><p class="price">${eur(r.amount_cents)}</p><p class="note">Démo : en vrai, la page sécurisée de Stripe s'ouvre ici (carte, Apple Pay, Google Pay). Aucun paiement n'est fait.</p></div><div class="df"><button class="btn ghost" data-close>Annuler</button><button class="btn hot" id="demoPay" data-kind="${kind}" data-ref="${esc(ref)}">Simuler le paiement</button></div>`);
+  if (r?.demo) open(`<div class="dh"><h2>Paiement</h2><div>${esc(r.label)}</div></div><div class="db"><p class="price">${eur(r.amount_cents)}</p><p class="note">Démo : paiement simulé.</p></div><div class="df"><button class="btn ghost" data-close>Annuler</button><button class="btn hot" id="demoPay" data-kind="${kind}" data-ref="${esc(r.ref ?? ref)}">Simuler le paiement</button></div>`);
 }
 
 /* ---------- Tarifs ---------- */
@@ -149,7 +152,7 @@ async function vAbout() {
 async function vCompte() {
   const p = S.profile;
   if (!p) return `<div class="card" style="max-width:520px"><h2>Mon compte</h2><p class="muted">Connecte-toi pour voir tes réservations, tes crédits et tes paiements.</p><button class="btn hot" id="goLogin">Se connecter</button></div>`;
-  const [bk, pays] = await Promise.all([api.myBookings(), api.myPayments()]);
+  const [bk, pays, ords] = await Promise.all([api.myBookings(), api.myPayments(), api.myOrders()]);
   const now = new Date(), rows = bk.filter((b) => b.classes).sort((a, b) => new Date(a.classes.starts_at) - new Date(b.classes.starts_at));
   const up = rows.filter((b) => new Date(b.classes.starts_at) >= now), past = rows.filter((b) => new Date(b.classes.starts_at) < now).reverse();
   const row = (b) => { const st = new Date(b.classes.starts_at); return `<tr><td>${fmtD(st)}</td><td>${hm(st)}</td><td>${esc(b.classes.type)}</td><td>${esc(b.classes.coach)}</td><td>${b.status === "waitlist" ? '<span class="tag blue">Attente</span>' : b.checked_in ? '<span class="tag ok">Présent·e</span>' : '<span class="tag">Réservé</span>'}</td><td>${st >= now ? `<button class="btn ghost sm" data-manage="${b.class_id}">Gérer</button>` : ""}</td></tr>`; };
@@ -157,6 +160,7 @@ async function vCompte() {
   return `<div class="two"><div><h2>Bonjour ${esc(p.first_name || "")}</h2>
   <h3 style="margin:28px 0 8px">Prochaines séances</h3>${up.length ? tbl(up) : '<p class="muted">Aucune séance à venir. <a href="#planning">Voir le planning</a></p>'}
   <h3 style="margin:28px 0 8px">Historique</h3>${past.length ? tbl(past.slice(0, 12)) : '<p class="muted">Rien pour l\'instant.</p>'}
+  <h3 style="margin:28px 0 8px">Mes commandes</h3>${shop.myOrdersHTML(ords)}
   <h3 style="margin:28px 0 8px">Mes infos</h3><form id="profF" class="card"><div class="row2"><div><label for="p_first">Prénom</label><input id="p_first" value="${esc(p.first_name)}"></div><div><label for="p_last">Nom</label><input id="p_last" value="${esc(p.last_name)}"></div><div><label for="p_tel">Téléphone</label><input id="p_tel" type="tel" value="${esc(p.phone)}"></div></div><p class="note">E-mail : ${esc(p.email)}</p><button class="btn sm">Enregistrer</button></form></div>
   <div><div class="card"><div class="kpi">${p.credits}</div><div>${p.credits > 1 ? "crédits restants" : "crédit restant"}</div><a class="btn hot" style="margin-top:16px" href="#tarifs">Recharger</a></div>
   <div class="card" style="margin-top:14px"><h3>Paiements</h3>${pays.length ? pays.map((x) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc(x.label)}<br><small class="muted">${new Date(x.paid_at).toLocaleDateString("fr-FR")}</small></span><span>${eur(x.amount_cents)}</span></div>`).join("") : '<p class="muted">Aucun.</p>'}</div>
@@ -164,12 +168,12 @@ async function vCompte() {
 }
 
 /* ---------- Back office ---------- */
-const GROUPS = { gestion: ["Gestion", fin.tabs], studio: ["Studio", [["plan", "Planning"], ["clients", "Clients"], ["pay", "Encaissements"], ["set", "Réglages"]]] };
+const GROUPS = { gestion: ["Gestion", fin.tabs], studio: ["Studio", [["plan", "Planning"], ["clients", "Clients"], ["pay", "Encaissements"], ["shop", "Boutique"], ["orders", "Commandes"], ["set", "Réglages"]]] };
 async function vAdmin() {
   if (!isAdmin()) return `<div class="card" style="max-width:520px"><h2>Back office</h2><p class="muted">Réservé à l'équipe du studio.</p>${S.profile ? "" : '<button class="btn hot" id="goLogin">Se connecter</button>'}</div>`;
   const g = GROUPS[S.group];
   const nav = `<div class="tabs">${Object.entries(GROUPS).map(([k, [l]]) => `<button data-group="${k}" aria-pressed="${S.group === k}"><strong>${l}</strong></button>`).join("")}<span class="sep"></span>${g[1].map(([k, l]) => `<button data-tab="${k}" aria-pressed="${S.tab === k}">${l}</button>`).join("")}</div>`;
-  const own = { plan: aPlan, clients: aClients, pay: aPay, set: aSet };
+  const own = { plan: aPlan, clients: aClients, pay: aPay, shop: shop.vAdminShop, orders: shop.vAdminOrders, set: aSet };
   return nav + (own[S.tab] ? await own[S.tab]() : await fin.render(S.tab));
 }
 async function aPlan() {
@@ -180,7 +184,7 @@ function classForm(c) {
   const d = c ? new Date(c.starts_at) : (() => { const x = addD(monday(new Date()), S.adminWeek * 7); x.setHours(18, 30); return x; })();
   const v = c || { type: "Full Body", coach: "Zoé", duration_min: 45, capacity: S.settings.machines || 10, price_cents: 3200 };
   open(`<div class="dh"><h2>${c ? "Modifier la séance" : "Nouvelle séance"}</h2></div><div class="db"><form id="cf" data-id="${c ? c.id : ""}"><div class="row2"><div><label for="c_date">Date</label><input id="c_date" type="date" required value="${ymd(d)}"></div><div><label for="c_time">Heure</label><input id="c_time" type="time" required value="${hm(d)}"></div></div>
-  <div class="row2"><div><label for="c_type">Cours</label><input id="c_type" required list="types" value="${esc(v.type)}"><datalist id="types">${Object.keys(TYPES).map((t) => `<option value="${t}">`).join("")}</datalist></div><div><label for="c_coach">Coach</label><input id="c_coach" value="${esc(v.coach)}"></div></div>
+  <div class="row2"><div><label for="c_type">Cours</label><input id="c_type" required list="types" value="${esc(v.type)}"><datalist id="types">${Object.keys(TYPES).map((t) => `<option value="${t}">`).join("")}</datalist></div><input type="hidden" id="c_coach" value="${esc(v.coach || "Zoé")}"></div>
   <div class="row2"><div><label for="c_dur">Durée (min)</label><input id="c_dur" type="number" min="10" step="5" value="${v.duration_min}"></div><div><label for="c_cap">Machines</label><input id="c_cap" type="number" min="1" value="${v.capacity}"></div><div><label for="c_price">Prix à l'unité (€)</label><input id="c_price" type="number" min="0" step="0.5" value="${v.price_cents / 100}"></div></div></form></div>
   <div class="df">${c ? `<button class="btn ghost" id="delC" data-id="${c.id}" style="margin-right:auto">Supprimer</button>` : ""}<button class="btn ghost" data-close>Annuler</button><button class="btn hot" id="saveC">Enregistrer</button></div>`);
 }
@@ -219,7 +223,7 @@ async function aSet() {
   return `<div class="two"><div><form id="setF" class="card"><h3>Offres et tarifs</h3>${S.packs.map((p) => `<div class="row2" style="border-bottom:1px solid var(--line);padding-bottom:12px"><div><label for="pn_${p.id}">Nom</label><input id="pn_${p.id}" value="${esc(p.name)}"></div><div><label for="pc_${p.id}">Séances</label><input id="pc_${p.id}" type="number" min="1" value="${p.credits}"></div><div><label for="pp_${p.id}">Prix (€)</label><input id="pp_${p.id}" type="number" min="0" step="1" value="${p.price_cents / 100}"></div><div><label for="pt_${p.id}">Mention</label><input id="pt_${p.id}" value="${esc(p.note)}"></div><label class="opt"><input type="checkbox" id="pa_${p.id}" ${p.active ? "checked" : ""}> En vente</label></div>`).join("")}
   <div class="row2"><div><label for="s_cancel">Annulation libre jusqu'à (h avant)</label><input id="s_cancel" type="number" min="0" value="${s.cancel_hours}"></div><div><label for="s_tz">Fuseau du studio</label><select id="s_tz">${["Europe/Paris", "America/Guadeloupe", "America/Martinique", "Indian/Reunion"].map((z) => `<option ${z === s.timezone ? "selected" : ""}>${z}</option>`).join("")}</select></div></div>
   <button class="btn hot" style="margin-top:18px">Enregistrer</button></form></div>
-  <form id="aboutF" class="card"><h3>Page À propos</h3><p class="note">Ce qui s'affiche dans l'onglet À propos du site.</p>
+  <form id="aboutF" class="card"><h3>Page À propos</h3>
   <div class="row2"><div><label for="ab_name">Prénom et nom</label><input id="ab_name" value="${esc(s.about_name)}"></div><div><label for="ab_role">Titre</label><input id="ab_role" value="${esc(s.about_role)}" placeholder="Fondatrice et coach certifiée"></div></div>
   <label for="ab_lead">Phrase d'accroche</label><input id="ab_lead" value="${esc(s.about_lead)}"><label for="ab_story">Ton histoire (saute une ligne entre deux paragraphes)</label><textarea id="ab_story" rows="8">${esc(s.about_story)}</textarea>
   <div class="row2"><div><label for="ab_insta">Instagram</label><input id="ab_insta" value="${esc(s.instagram)}" placeholder="@oyastudio"></div><div><label for="ab_photo">Photo portrait</label><input id="ab_photo" type="file" accept="image/jpeg,image/png,image/webp"></div></div>
@@ -231,6 +235,7 @@ async function copy(t) { try { await navigator.clipboard.writeText(t); toast("Co
 /* ---------- Rendu ---------- */
 const HERO = {
   planning: ["Ralentir pour se renforcer.", "Le Lagree sur Megaformer : des mouvements lents, sous tension, sans impact. Choisis ton créneau, ta machine t'attend."],
+  boutique: ["La boutique", "Accessoires de séance et rituels zen."],
   tarifs: ["Tarifs", "Une séance, un crédit. Plus le pack est grand, plus la séance est douce."],
   about: ["À propos", "L'histoire d'OYA et de celle qui l'a imaginé."],
   compte: ["Mon espace", "Tes séances, tes crédits, tes paiements."],
@@ -246,7 +251,7 @@ async function render() {
   document.querySelectorAll("nav a").forEach((a) => a.toggleAttribute("aria-current", a.getAttribute("href") === "#" + r));
   $("#app").classList.add("loading");
   try {
-    const html = await { planning: vPlanning, tarifs: vTarifs, about: vAbout, compte: vCompte, admin: vAdmin }[r]();
+    const html = await { planning: vPlanning, boutique: shop.vBoutique, tarifs: vTarifs, about: vAbout, compte: vCompte, admin: vAdmin }[r]();
     if (id !== renderId) return;
     $("#app").innerHTML = html;
     if (r === "admin" && S.tab === "clients") drawClients();
@@ -260,6 +265,7 @@ document.addEventListener("click", async (e) => {
   const t = e.target.closest("button, a[data-close]"); if (!t) return;
   const d = t.dataset;
   if (route() === "admin" && (await fin.onClick(t))) return;
+  try { if (await shop.onClick(t)) return; } catch (err) { fail(err); return; }
   if (t.id === "wp") { S.week--; render(); }
   else if (t.id === "wn") { S.week++; render(); }
   else if (t.id === "awp") { S.adminWeek--; render(); }
@@ -275,7 +281,11 @@ document.addEventListener("click", async (e) => {
     const r = await api.book(d.c); dlg.close(); toast(r === "waitlist" ? "Ajouté·e à la liste d'attente" : "C'est réservé. À bientôt sur la machine."); refresh();
   });
   else if (t.id === "bookCredit") busy(t, async () => { const r = await api.book(d.c); dlg.close(); toast(r === "waitlist" ? "Ajouté·e à la liste d'attente" : "Réservé"); refresh(); });
-  else if (t.id === "demoPay") busy(t, async () => { const r = await api.demoComplete(d.kind, d.ref); dlg.close(); toast(r === "booked" ? "Paiement reçu, c'est réservé" : "Paiement reçu, crédits ajoutés"); refresh(); });
+  else if (t.id === "demoPay") busy(t, async () => {
+    const r = await api.demoComplete(d.kind, d.ref); dlg.close();
+    if (d.kind === "shop") { shop.paidInDemo(); toast("Commande payée, merci. Tu la retrouves dans Mon espace."); location.hash = "#compte"; return refresh(); }
+    toast(r === "booked" ? "Paiement reçu, c'est réservé" : "Paiement reçu, crédits ajoutés"); refresh();
+  });
   else if (t.id === "cancelB") busy(t, async () => { const r = await api.cancel(d.b); dlg.close(); toast(r === "refunded" ? "Annulé, ton crédit est rendu" : "Annulé"); refresh(); });
   else if (d.buy) { if (!S.profile) return loginDialog(); busy(t, () => pay("pack", d.buy, "compte")); }
   else if (t.id === "logout") busy(t, async () => { await api.signOut(); S.profile = null; location.hash = "#planning"; refresh(); });
@@ -296,13 +306,14 @@ document.addEventListener("click", async (e) => {
   else if (d.rm) busy(t, async () => { await api.cancel(d.rm); await loadWeek(S.adminWeek); await rosterDialog(d.class); render(); });
   else if (t.id === "addB") busy(t, async () => { const u = $("#addCl").value; if (!u) return; await api.addBooking(d.class, u); await loadWeek(S.adminWeek); await rosterDialog(d.class); render(); });
   else if (t.id === "dupW") busy(t, async () => { const from = addD(monday(new Date()), S.adminWeek * 7); const n = await api.duplicateWeek(from, addD(from, 7)); S.adminWeek++; toast(plural(n, "séance copiée", "séances copiées")); render(); });
-  else if (d.cr) { const r = S.clientRows.find((x) => x.c.id === d.cr); open(`<div class="dh"><h2>${esc(nm(r.c))}</h2></div><div class="db"><label for="crN">Crédits</label><input id="crN" type="number" min="0" value="${r.c.credits}"><p class="note">Geste commercial, correction ou vente au studio.</p><label for="crAmt">Encaissé au studio (€, facultatif)</label><input id="crAmt" type="number" min="0" step="0.5" value="0"></div><div class="df"><button class="btn ghost" data-close>Annuler</button><button class="btn hot" id="crSave" data-id="${r.c.id}">Enregistrer</button></div>`); }
+  else if (d.cr) { const r = S.clientRows.find((x) => x.c.id === d.cr); open(`<div class="dh"><h2>${esc(nm(r.c))}</h2></div><div class="db"><label for="crN">Crédits</label><input id="crN" type="number" min="0" value="${r.c.credits}"><label for="crAmt">Encaissé au studio (€, facultatif)</label><input id="crAmt" type="number" min="0" step="0.5" value="0"></div><div class="df"><button class="btn ghost" data-close>Annuler</button><button class="btn hot" id="crSave" data-id="${r.c.id}">Enregistrer</button></div>`); }
   else if (t.id === "crSave") busy(t, async () => { await api.setCredits(d.id, Math.max(0, +$("#crN").value || 0), Math.round((+$("#crAmt").value || 0) * 100)); dlg.close(); toast("Client mis à jour"); render(); });
   else if (t.id === "cpCl") copy(csv([["Prénom", "Nom", "Email", "Téléphone", "Crédits", "Séances", "Total payé"], ...S.clientRows.map((r) => [r.c.first_name, r.c.last_name, r.c.email, r.c.phone, r.c.credits, r.n, (r.spent / 100).toFixed(2).replace(".", ",")])]));
   else if (t.id === "cpPay") copy(csv([["Date", "Client", "Libellé", "Canal", "Montant"], ...S.payRows.map((p) => [new Date(p.paid_at).toLocaleDateString("fr-FR"), nm(p.profiles), p.label, p.kind === "studio" ? "Studio" : "Stripe", (p.amount_cents / 100).toFixed(2).replace(".", ",")])]));
   else if (t.id === "install" && deferredInstall) { deferredInstall.prompt(); deferredInstall = null; t.style.display = "none"; }
 });
 document.addEventListener("change", (e) => {
+  if (shop.onChange(e.target)) return;
   if (route() === "admin" && fin.onChange(e)) return;
   const ci = e.target.dataset?.ci; if (ci) api.setCheckin(ci, e.target.checked).catch(fail);
 });
@@ -324,7 +335,7 @@ document.addEventListener("submit", async (e) => {
   });
   else if (f.id === "aboutF") busy(btn, async () => {
     const file = $("#ab_photo").files[0], patch = { about_name: $("#ab_name").value.trim(), about_role: $("#ab_role").value.trim(), about_lead: $("#ab_lead").value.trim(), about_story: $("#ab_story").value, instagram: $("#ab_insta").value.trim() };
-    if (file) { if (file.size > 5e6) throw new Error("Photo trop lourde (5 Mo maximum)"); patch.about_photo = await api.uploadPhoto(file); }
+    if (file) { if (file.size > 5e6) throw new Error("Photo trop lourde (5 Mo maximum)"); patch.about_photo = await api.uploadPhoto(file, "about"); }
     await api.saveSettings(patch); await loadRefs(); toast("Page À propos enregistrée"); render();
   });
 });
@@ -366,6 +377,7 @@ if (api.demo) $("#demoBar").hidden = false;
   const u = new URL(location.href);
   if (u.searchParams.has("paid")) toast("Paiement reçu, merci. Mise à jour en cours…");
   if (u.searchParams.has("cancelled")) toast("Paiement annulé, rien n'a été débité");
+  shop.afterReturn(u); shop.badge();
   if (u.search) try { history.replaceState(null, "", u.pathname + u.hash); } catch {}
   try { await Promise.all([loadProfile(), loadRefs()]); } catch (e) { fail(e); }
   await render();

@@ -27,7 +27,8 @@ export async function createApi(cfg) {
     async book(id) { return q(sb.rpc("book_with_credit", { p_class: id })); },
     async cancel(id) { return q(sb.rpc("cancel_booking", { p_booking: id })); },
     async checkout(kind, ref, back) {
-      const { data, error } = await sb.functions.invoke("create-checkout", { body: { kind, ref, return_to: back } });
+      const body = kind === "shop" ? { kind, items: ref.items, delivery: ref.delivery, return_to: back } : { kind, ref, return_to: back };
+      const { data, error } = await sb.functions.invoke("create-checkout", { body });
       if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch {} throw new Error(m); }
       return data; // { url }
     },
@@ -52,8 +53,27 @@ export async function createApi(cfg) {
     async payments(from) { return q(sb.from("payments").select(`*,${PROF}`).eq("status", "paid").gte("paid_at", from.toISOString()).order("paid_at", { ascending: false })); },
     async saveSettings(patch) { await q(sb.from("settings").update(patch).eq("id", 1)); },
     async savePack({ id, ...p }) { await q(sb.from("packs").update(p).eq("id", id)); },
-    async uploadPhoto(file) {
-      const path = "about/portrait-" + Date.now() + "." + (file.type.split("/")[1] || "jpg");
+    // ----- boutique -----
+    async shop() { return q(sb.rpc("get_shop")); },
+    async myOrders() { const id = await uidNow(); return q(sb.from("orders").select("*,order_items(*)").eq("user_id", id).neq("status", "pending").neq("status", "cancelled").order("created_at", { ascending: false }).limit(20)); },
+    async shopAdmin() {
+      const [ps, vs, cs] = await Promise.all([q(sb.from("products").select("*").order("sort")), q(sb.from("product_variants").select("*").order("sort")), q(sb.from("product_costs").select("*"))]);
+      const cost = Object.fromEntries(cs.map((c) => [c.product_id, c.cost_cents]));
+      return ps.map((p) => ({ ...p, cost_cents: cost[p.id] || 0, variants: vs.filter((v) => v.product_id === p.id) }));
+    },
+    async productSave({ id, variants, cost_cents, ...p }) {
+      if (id) await q(sb.from("products").update(p).eq("id", id)); else id = (await q(sb.from("products").insert(p).select("id").single())).id;
+      await q(sb.from("product_costs").upsert({ product_id: id, cost_cents }));
+      const keep = variants.filter((v) => v.id).map((v) => v.id), old = await q(sb.from("product_variants").select("id").eq("product_id", id));
+      const gone = old.map((v) => v.id).filter((x) => !keep.includes(x));
+      if (gone.length) await q(sb.from("product_variants").delete().in("id", gone));
+      for (const [i, v] of variants.entries()) { const row = { product_id: id, label: v.label, stock: v.stock, sort: i + 1 }; if (v.id) await q(sb.from("product_variants").update(row).eq("id", v.id)); else await q(sb.from("product_variants").insert(row)); }
+    },
+    async productDelete(id) { await q(sb.from("products").delete().eq("id", id)); },
+    async orders(from) { return q(sb.from("orders").select(`*,order_items(*),${PROF}`).gte("created_at", from.toISOString()).order("created_at", { ascending: false })); },
+    async orderStatus(id, status) { await q(sb.from("orders").update({ status }).eq("id", id)); },
+    async uploadPhoto(file, folder = "about") {
+      const path = folder + "/" + (folder === "about" ? "portrait-" : "produit-") + Date.now() + "." + (file.type.split("/")[1] || "jpg");
       await q(sb.storage.from("public").upload(path, file, { upsert: true, contentType: file.type }));
       return sb.storage.from("public").getPublicUrl(path).data.publicUrl;
     },
@@ -68,12 +88,13 @@ export async function createApi(cfg) {
     async financeData() {
       const now = new Date().toISOString();
       const all = async (build) => { const out = []; for (let i = 0; ; i += 1000) { const page = await q(build().range(i, i + 999)); out.push(...page); if (page.length < 1000) return out; } };
-      const [pays, bks, cls, profs, packs] = await Promise.all([
-        all(() => sb.from("payments").select("amount_cents,paid_at,kind,pack_id,user_id").eq("status", "paid").lte("paid_at", now).order("paid_at")),
+      const [pays, bks, cls, profs, packs, ords] = await Promise.all([
+        all(() => sb.from("payments").select("amount_cents,paid_at,kind,pack_id,user_id,order_id").eq("status", "paid").lte("paid_at", now).order("paid_at")),
         all(() => sb.from("bookings").select("user_id,class_id,status,paid_with,checked_in,classes(starts_at)").order("created_at")),
         all(() => sb.from("classes").select("id,starts_at,capacity,type,coach,price_cents").order("starts_at")),
         all(() => sb.from("profiles").select("id,first_name,last_name,email,created_at,credits,is_admin").order("created_at")),
         q(sb.from("packs").select("*")),
+        all(() => sb.from("orders").select("id,paid_at,shipping_cents,order_items(qty,cost_cents)").not("paid_at", "is", null).order("paid_at")),
       ]);
       const pk = Object.fromEntries(packs.map((p) => [p.id, p]));
       const cnt = {}, wt = {};
@@ -84,6 +105,7 @@ export async function createApi(cfg) {
         classes: cls.map((c) => ({ id: c.id, start: new Date(c.starts_at), cap: c.capacity, taken: cnt[c.id] || 0, waiting: wt[c.id] || 0, type: c.type, coach: c.coach, price: c.price_cents / 100 })),
         clients: profs.filter((p) => !p.is_admin).map((p) => ({ id: p.id, name: ((p.first_name || "") + " " + (p.last_name || "")).trim() || p.email, created: new Date(p.created_at), credits: p.credits })),
         packs: packs.map((p) => ({ id: p.id, name: p.name, credits: p.credits, price: p.price_cents / 100, intro: p.one_per_client })),
+        shop: ords.map((o) => ({ at: new Date(o.paid_at), cogs: o.order_items.reduce((s, i) => s + i.qty * i.cost_cents, 0) / 100, shipping: o.shipping_cents / 100 })),
       };
     },
   };

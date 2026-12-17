@@ -1,7 +1,7 @@
 // Mode démo : même interface que api-supabase.js, données d'exemple gardées dans le navigateur.
 // Les règles (crédits, liste d'attente, annulation tardive) reprennent celles de la base Supabase.
 
-const KEY = "oya-demo-v4";
+const KEY = "oya-demo-v6";
 const DAY = 864e5;
 const uid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
 const pad = (n) => String(n).padStart(2, "0");
@@ -25,8 +25,9 @@ function seed() {
     { id: "pack20", name: "20 séances", credits: 20, price_cents: 52000, note: "Valable 6 mois", one_per_client: false, active: true, sort: 4 },
   ];
   const TPL = [ // [jour 0=lundi, heure, cours, attractivité]
-    ...[0, 1, 2, 3, 4].flatMap((d) => [[d, "07:00", "Full Body", 0.55], [d, "12:15", "Express", d === 4 ? 0.35 : 0.5], [d, "18:30", "Full Body", 0.97], [d, "19:30", d % 2 ? "Core & Abs" : "Full Body", 0.72]]),
-    [5, "09:00", "Débutant", 0.8], [5, "10:00", "Full Body", 0.95], [5, "11:00", "Core & Abs", 0.55], [6, "10:00", "Full Body", 0.62],
+    // Zoé donne tous les cours seule : 20 séances par semaine, pas de dimanche
+    ...[0, 1, 2, 3, 4].flatMap((d) => [[d, "07:00", "Full Body", 0.55], [d, "12:15", "Express", d === 4 ? 0.35 : 0.5], [d, "18:30", "Full Body", 0.97], ...(d % 2 ? [[d, "19:30", "Core & Abs", 0.72]] : [])]),
+    [5, "09:00", "Débutant", 0.8], [5, "10:00", "Full Body", 0.95], [5, "11:00", "Core & Abs", 0.55],
   ];
   const COACH = ["Zoé"];
   const classes = [], bookings = [], payments = [];
@@ -70,6 +71,43 @@ function seed() {
   }
   // quelques ventes au studio
   for (let i = 0; i < 8; i++) { const p = profiles[1 + Math.floor(rnd() * (profiles.length - 1))]; pay(p, "studio", "Encaissement studio", 3200, addD(start, Math.floor(rnd() * 140)).getTime()); }
+
+  // Boutique : catalogue de départ (le même que la migration 0003) et commandes passées
+  const PRODUCTS = [
+    ["Chaussettes antidérapantes OYA", "Pour la séance", "Obligatoires sur la Megaformer", "Semelle en picots de silicone pour une accroche nette sur le chariot et la plateforme. Bord-côte qui ne glisse pas.", "80 % coton, 17 % polyamide, 3 % élasthanne\nPicots silicone sur toute la semelle\nLavage à 30 °C, pas de sèche-linge", 1600, "art:socks", 450, [["35-38", 30], ["39-42", 30]]],
+    ["Gourde isotherme 500 ml", "Pour la séance", "Froid 24 h, chaud 12 h", "Double paroi en inox, bouchon étanche avec anse. Elle tient dans le porte-gourde de la machine.", "Inox 18/8, double paroi sous vide\n500 ml · 26 cm\nSans BPA · lavage à la main", 2800, "art:bottle", 1100, [["Sable", 12], ["Sauge", 12]]],
+    ["Serviette de séance", "Pour la séance", "Microfibre absorbante, séchage rapide", "Taillée pour la Megaformer : assez longue pour couvrir le chariot, légère dans un sac.", "Microfibre 300 g/m²\n110 × 45 cm\nLavage à 40 °C", 1800, "art:towel", 600, [["Unique", 20]]],
+    ["Bougie Santal & Figue", "Maison", "Cire de soja, mèche en coton", "Le parfum du studio, chez toi. Notes de bois de santal, de figue et une pointe de vétiver.", "Cire de soja végétale · 180 g\nEnviron 40 h de combustion", 3200, "art:candle", 1100, [["Unique", 15]]],
+    ["Encens bois de santal", "Rituels", "Boîte de 20 bâtonnets", "Pour un moment calme après la séance : respiration, étirements ou lecture.", "20 bâtonnets · 30 min chacun\nBois de santal et résines naturelles", 1200, "art:incense", 400, [["Unique", 25]]],
+    ["Thé vert sencha", "Rituels", "Boîte de 100 g", "Un thé vert japonais doux et végétal, à infuser 2 minutes à 70 °C.", "100 g · environ 40 tasses\nInfusion 2 min à 70 °C", 1400, "art:tea", 550, [["Unique", 20]]],
+    ["Tote bag OYA", "Maison", "Coton épais", "Assez grand pour la serviette, la gourde et une tenue de rechange.", "Coton 340 g/m²\n38 × 42 cm, soufflet 10 cm\nPoche intérieure", 2200, "art:tote", 700, [["Unique", 15]]],
+    ["Brassière Sculpt", "Vêtements", "Maintien moyen, dos croisé", "Tissu doux et couvrant, coutures plates pour bouger sans gêne sur la machine.", "78 % polyamide recyclé, 22 % élasthanne\nCoussinets amovibles\nLavage à 30 °C", 4900, "art:bra", 1800, [["XS", 4], ["S", 6], ["M", 6], ["L", 4]]],
+    ["Legging Sculpt 7/8", "Vêtements", "Taille haute, gainant", "Longueur 7/8 pour laisser la cheville libre, taille haute qui ne roule pas pendant le gainage.", "78 % polyamide recyclé, 22 % élasthanne\nPoche à la taille\nLavage à 30 °C", 6900, "art:legging", 2500, [["XS", 4], ["S", 6], ["M", 6], ["L", 4]]],
+  ];
+  const products = PRODUCTS.map(([name, category, tagline, description, details, price_cents, image_url, cost_cents, vs], i) => ({ id: uid(), name, category, tagline, description, details, price_cents, image_url, cost_cents, active: true, sort: i + 1, variants: vs.map(([label, stock], j) => ({ id: uid(), label, stock, sort: j + 1 })) }));
+  const orders = [], shopStart = addD(now, -70);
+  const POP = [6, 3, 3, 2, 3, 2, 2, 1.5, 1.5]; // ce qui part le plus : chaussettes, gourde, serviette…
+  const buyers = profiles.filter((p) => !p.is_admin && new Date(p.created_at) < addD(now, -3));
+  let num = 1000;
+  for (let d = shopStart; d < addD(now, -1); d = addD(d, 1)) {
+    const n = rnd() < 0.55 ? 1 : rnd() < 0.3 ? 2 : 0;
+    for (let j = 0; j < n; j++) {
+      const who = buyers[Math.floor(rnd() * buyers.length)], lines = [], k = rnd() < 0.3 ? 2 : 1;
+      for (let x = 0; x < k; x++) {
+        let r0 = rnd() * POP.reduce((a, b) => a + b), pi = 0; while (r0 > POP[pi]) r0 -= POP[pi++];
+        const p = products[pi], v = p.variants.filter((v) => v.stock > 1)[Math.floor(rnd() * p.variants.length)] || p.variants.find((v) => v.stock > 1);
+        if (!v || lines.some((l) => l.variant_id === v.id)) continue;
+        v.stock--; lines.push({ id: uid(), variant_id: v.id, product_id: p.id, product_name: p.name, variant_label: v.label, qty: 1, unit_cents: p.price_cents, cost_cents: p.cost_cents });
+      }
+      if (!lines.length) continue;
+      const at = new Date(d); at.setHours(9 + Math.floor(rnd() * 11), Math.floor(rnd() * 60));
+      const sub = lines.reduce((s, l) => s + l.qty * l.unit_cents, 0), ship = rnd() < 0.25 ? "ship" : "pickup", sc = ship === "ship" && sub < 6000 ? 690 : 0;
+      const age = (now - at) / DAY, status = age > 6 ? "done" : age > 2 ? (ship === "ship" ? "shipped" : "ready") : "paid";
+      const o = { id: uid(), number: ++num, user_id: who.id, status, delivery: ship, subtotal_cents: sub, shipping_cents: sc, total_cents: sub + sc, shipping_address: ship === "ship" ? { name: who.first_name + " " + who.last_name, address: { line1: (12 + Math.floor(rnd() * 80)) + " rue des Lilas", postal_code: "75011", city: "Paris", country: "FR" }, phone: who.phone } : null, hold_until: null, created_at: at.toISOString(), paid_at: at.toISOString(), order_items: lines };
+      orders.push(o);
+      pay(who, "shop", `Commande boutique n° ${o.number} (${lines.length} article${lines.length > 1 ? "s" : ""})`, o.total_cents, at.getTime(), { order_id: o.id });
+    }
+  }
   // Charges, comptes et opérations bancaires d'exemple
   const s0 = ymd(addD(start, -40)).slice(0, 8) + "01";
   const expenses = [
@@ -86,7 +124,7 @@ function seed() {
     const due = e.recurrence === "monthly" || (e.recurrence === "yearly" && diff % 12 === 0) || (e.recurrence === "once" && diff === 0);
     const day = new Date(m.getFullYear(), m.getMonth(), 5); if (due && day <= now) tx.push({ id: uid(), account_id: acc.id, date: ymd(day), label: (e.recurrence === "once" ? "VIR " : "PRLV ") + e.label.toUpperCase(), amount: -e.amount, category: e.category });
   }
-  return { profiles, classes, bookings, payments, packs, settings: { id: 1, cancel_hours: 12, timezone: "Europe/Paris", machines: 10, about_name: "Zoé", about_role: "Fondatrice et coach Lagree", about_lead: "", about_story: "", about_photo: "", instagram: "" }, fin: { expenses, accounts: [acc, acc2], bank_tx: tx }, kv: {}, me: null, pendingLogin: null };
+  return { profiles, classes, bookings, payments, packs, settings: { id: 1, cancel_hours: 12, timezone: "Europe/Paris", machines: 10, about_name: "Zoé", about_role: "Fondatrice et coach Lagree", about_lead: "", about_story: "", about_photo: "", instagram: "", shop_ship: true, shop_shipping_cents: 690, shop_free_from_cents: 6000 }, products, orders, fin: { expenses, accounts: [acc, acc2], bank_tx: tx }, kv: {}, me: null, pendingLogin: null };
 }
 
 export async function createApi() {
@@ -111,6 +149,10 @@ export async function createApi() {
   const active = (cid, uid) => D.bookings.find((b) => b.class_id === cid && b.user_id === uid && (b.status === "booked" || b.status === "waitlist"));
   const withProfile = (x) => ({ ...x, profiles: prof(x.user_id) });
   const nowIso = () => new Date().toISOString();
+  D.products ??= []; D.orders ??= [];
+  const held = (vid) => D.orders.filter((o) => o.status === "pending" && new Date(o.hold_until) > new Date()).reduce((s, o) => s + o.order_items.filter((i) => i.variant_id === vid).reduce((t, i) => t + i.qty, 0), 0);
+  const variantOf = (vid) => { for (const p of D.products) { const v = p.variants.find((x) => x.id === vid); if (v) return { p, v }; } return null; };
+  const pub = (p) => ({ id: p.id, name: p.name, category: p.category, tagline: p.tagline, description: p.description, details: p.details, price_cents: p.price_cents, image_url: p.image_url, sort: p.sort, variants: [...p.variants].sort((a, b) => a.sort - b.sort).map((v) => ({ id: v.id, label: v.label, available: Math.max(0, v.stock - held(v.id)) })) });
 
   return {
     demo: true,
@@ -153,6 +195,22 @@ export async function createApi() {
     },
     async checkout(kind, ref) {
       const p = need();
+      if (kind === "shop") {
+        const { items, delivery } = ref, st = D.settings;
+        if (!items?.length) throw new Error("Panier vide");
+        if (delivery === "ship" && !st.shop_ship) throw new Error("La livraison n'est pas proposée pour le moment");
+        const lines = items.map(({ variant, qty }) => {
+          const f = variantOf(variant); if (!f || !f.p.active) throw new Error("Article introuvable");
+          if (!(qty >= 1 && qty <= 20)) throw new Error("Quantité invalide");
+          if (f.v.stock - held(f.v.id) < qty) throw new Error(`Plus assez de stock pour ${f.p.name}${f.v.label !== "Unique" ? " (" + f.v.label + ")" : ""}`);
+          return { id: uid(), variant_id: f.v.id, product_id: f.p.id, product_name: f.p.name, variant_label: f.v.label, qty, unit_cents: f.p.price_cents, cost_cents: f.p.cost_cents };
+        });
+        const sub = lines.reduce((s, l) => s + l.qty * l.unit_cents, 0), sc = delivery === "ship" && sub < st.shop_free_from_cents ? st.shop_shipping_cents : 0;
+        const o = { id: uid(), number: Math.max(1000, ...D.orders.map((x) => x.number)) + 1, user_id: p.id, status: "pending", delivery, subtotal_cents: sub, shipping_cents: sc, total_cents: sub + sc, shipping_address: null, hold_until: new Date(Date.now() + 31 * 6e4).toISOString(), created_at: nowIso(), paid_at: null, order_items: lines };
+        D.orders.push(o); save();
+        const n = lines.reduce((s, l) => s + l.qty, 0);
+        return { demo: true, label: `Commande boutique n° ${o.number} (${n} article${n > 1 ? "s" : ""})`, amount_cents: o.total_cents, ref: o.id };
+      }
       if (kind === "pack") {
         const pk = D.packs.find((x) => x.id === ref && x.active); if (!pk) throw new Error("Offre introuvable");
         if (pk.one_per_client && D.payments.some((x) => x.user_id === p.id && x.pack_id === pk.id)) throw new Error("Offre déjà utilisée");
@@ -165,6 +223,15 @@ export async function createApi() {
     },
     async demoComplete(kind, ref) {
       const p = need();
+      if (kind === "shop") {
+        const o = D.orders.find((x) => x.id === ref && x.user_id === p.id); if (!o) throw new Error("Commande introuvable");
+        if (o.status !== "pending") return "already";
+        for (const i of o.order_items) { const f = variantOf(i.variant_id); if (f) f.v.stock = Math.max(0, f.v.stock - i.qty); }
+        Object.assign(o, { status: "paid", paid_at: nowIso(), hold_until: null, shipping_address: o.delivery === "ship" ? { name: p.first_name + " " + p.last_name, address: { line1: "Adresse saisie sur Stripe", city: "", country: "FR" }, phone: p.phone } : null });
+        const n = o.order_items.reduce((s, i) => s + i.qty, 0);
+        D.payments.push({ id: uid(), user_id: p.id, kind: "shop", label: `Commande boutique n° ${o.number} (${n} article${n > 1 ? "s" : ""})`, amount_cents: o.total_cents, order_id: o.id, status: "paid", paid_at: nowIso(), created_at: nowIso() });
+        save(); return "ordered";
+      }
       if (kind === "pack") { const pk = D.packs.find((x) => x.id === ref); D.payments.push({ id: uid(), user_id: p.id, kind: "pack", label: pk.name, amount_cents: pk.price_cents, pack_id: pk.id, status: "paid", paid_at: nowIso(), created_at: nowIso() }); p.credits += pk.credits; save(); return "credited"; }
       const c = cls(ref);
       D.payments.push({ id: uid(), user_id: p.id, kind: "single", label: "Séance " + c.type, amount_cents: c.price_cents, class_id: c.id, status: "paid", paid_at: nowIso(), created_at: nowIso() });
@@ -173,6 +240,20 @@ export async function createApi() {
     },
     async myBookings() { const p = need(); return D.bookings.filter((b) => b.user_id === p.id && (b.status === "booked" || b.status === "waitlist")).map((b) => ({ ...b, classes: cls(b.class_id) })); },
     async myPayments() { const p = need(); return D.payments.filter((x) => x.user_id === p.id && x.status === "paid").sort((a, b) => b.paid_at.localeCompare(a.paid_at)).slice(0, 10); },
+    // ----- boutique -----
+    async shop() { return D.products.filter((p) => p.active).sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name)).map(pub); },
+    async myOrders() { const p = need(); return structuredClone(D.orders.filter((o) => o.user_id === p.id && o.status !== "pending" && o.status !== "cancelled").sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 20)); },
+    async shopAdmin() { admin(); return structuredClone([...D.products].sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name))); },
+    async productSave({ id, variants, ...row }) {
+      admin(); let p = D.products.find((x) => x.id === id);
+      if (!p) { p = { id: uid(), variants: [] }; D.products.push(p); }
+      Object.assign(p, row);
+      p.variants = variants.map((v, i) => ({ id: v.id || uid(), label: v.label, stock: v.stock, sort: i + 1 }));
+      save();
+    },
+    async productDelete(id) { admin(); D.products = D.products.filter((p) => p.id !== id); save(); },
+    async orders(from) { admin(); return D.orders.filter((o) => new Date(o.created_at) >= from).sort((a, b) => b.created_at.localeCompare(a.created_at)).map((o) => structuredClone(withProfile(o))); },
+    async orderStatus(id, status) { admin(); D.orders.find((o) => o.id === id).status = status; save(); },
     async updateProfile(f) { Object.assign(need(), { first_name: f.first_name, last_name: f.last_name, phone: f.phone }); save(); },
     // ----- back office -----
     async classGet(id) { admin(); return { ...cls(id) }; },
@@ -217,6 +298,7 @@ export async function createApi() {
         classes: D.classes.map((c) => ({ id: c.id, start: new Date(c.starts_at), cap: c.capacity, taken: taken(c.id), waiting: D.bookings.filter((b) => b.class_id === c.id && b.status === "waitlist").length, type: c.type, coach: c.coach, price: c.price_cents / 100 })),
         clients: D.profiles.filter((p) => !p.is_admin).map((p) => ({ id: p.id, name: ((p.first_name || "") + " " + (p.last_name || "")).trim() || p.email, created: new Date(p.created_at), credits: p.credits })),
         packs: D.packs.map((p) => ({ id: p.id, name: p.name, credits: p.credits, price: p.price_cents / 100, intro: !!p.intro || !!p.one_per_client })),
+        shop: D.orders.filter((o) => o.paid_at && new Date(o.paid_at) <= now).map((o) => ({ at: new Date(o.paid_at), cogs: o.order_items.reduce((s, i) => s + i.qty * i.cost_cents, 0) / 100, shipping: o.shipping_cents / 100 })),
       };
     },
   };
