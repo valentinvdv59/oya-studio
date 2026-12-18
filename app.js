@@ -35,7 +35,14 @@ const shop = createShop({ api, S, open: (h) => open(h), close: () => dlg.close()
 const fin = createFinance({ store: api.store, data: api.financeData, ui: { open, close: () => dlg.close(), toast, rerender: () => render() } });
 document.head.insertAdjacentHTML("beforeend", `<style>${FCSS}${CCSS}${SCSS}</style>`);
 
-async function loadProfile() { S.profile = await api.profile(); $("#navAdmin").hidden = !isAdmin(); }
+async function loadProfile() { S.profile = await api.profile(); $("#navAdmin").hidden = !isAdmin(); whoBar(); }
+function whoBar() {
+  const w = $("#who"), p = S.profile;
+  w.hidden = !p;
+  if (!p) { w.innerHTML = ""; return; }
+  const sw = api.demo ? `<button class="btn ghost sm" data-demo="${p.is_admin ? "client" : "admin"}">${p.is_admin ? "Voir en cliente" : "Passer gérante"}</button>` : "";
+  w.innerHTML = `<span class="whoN">${esc(p.first_name || p.email)}</span>${sw}<button class="btn ghost sm" data-out="1">Déconnexion</button>`;
+}
 async function loadRefs() { [S.settings, S.packs] = await Promise.all([api.settings(), api.packs()]); }
 async function loadWeek(off) { const from = addD(monday(new Date()), off * 7); S.schedule = await api.schedule(from, addD(from, 7)); return from; }
 
@@ -299,7 +306,7 @@ document.addEventListener("click", async (e) => {
   else if (d.manage) busy(t, async () => { const c = (await api.schedule(addD(new Date(), -1), addD(new Date(), 60))).find((x) => x.id === d.manage); if (c) classDialog(c); });
   else if (t.id === "goLogin") loginDialog(d.c);
   else if (t.id === "relogin") loginDialog(S.pendingClass);
-  else if (d.demo) busy(t, async () => { await api.demoLogin(d.demo); await afterLogin(); });
+  else if (d.demo) busy(t, async () => { await api.demoLogin(d.demo); if (d.demo === "admin") location.hash = "#admin"; await afterLogin(); });
   else if (t.id === "doBook") busy(t, async () => {
     const how = document.querySelector("[name=pay]:checked")?.value || "card";
     if (how === "card") return pay("single", d.c, "planning");
@@ -313,7 +320,7 @@ document.addEventListener("click", async (e) => {
   });
   else if (t.id === "cancelB") busy(t, async () => { const r = await api.cancel(d.b); dlg.close(); toast(r === "refunded" ? "Annulé, ton crédit est rendu" : "Annulé"); refresh(); });
   else if (d.buy) { if (!S.profile) return loginDialog(); busy(t, () => pay("pack", d.buy, "compte")); }
-  else if (t.id === "logout") busy(t, async () => { await api.signOut(); S.profile = null; location.hash = "#planning"; refresh(); });
+  else if (t.id === "logout" || d.out) busy(t, async () => { await api.signOut(); S.profile = null; location.hash = "#planning"; refresh(); });
   else if (d.group) { S.group = d.group; S.tab = GROUPS[d.group][1][0][0]; render(); }
   else if (d.tab) { S.tab = d.tab; render(); }
   else if (t.id === "newC") classForm(null);

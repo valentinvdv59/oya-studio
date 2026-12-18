@@ -23,6 +23,7 @@ header .wrap{display:flex;align-items:center;gap:16px;flex-wrap:wrap;min-height:
 nav{display:flex;gap:2px;flex-wrap:wrap}
 nav a{text-decoration:none;padding:10px 14px;min-height:44px;display:inline-flex;align-items:center;font-size:15px;font-weight:500;color:var(--mut);border-bottom:1px solid transparent}
 nav a:hover{color:var(--ink)}
+.who{display:flex;align-items:center;gap:8px}.who[hidden]{display:none}.whoN{font-size:14px;color:var(--mut)}
 nav a[aria-current]{color:var(--ink);border-bottom-color:var(--ink)}
 .hero{background:var(--stone);overflow:hidden}
 .hg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:center;min-height:min(46vh,420px)}
@@ -134,7 +135,7 @@ footer .wrap{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
   .mplan{display:block}.mbar{display:flex;flex-wrap:nowrap;margin-bottom:4px}.dbar,.dweek{display:none!important}
   /* barre d'onglets en bas, comme une app */
   body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
-  header .wrap{min-height:54px}.logo b{font-size:22px}
+  header .wrap{min-height:54px;flex-wrap:nowrap}.logo b{font-size:22px}.whoN,.logo span{display:none}.who{gap:6px}.who .btn{padding:6px 10px;font-size:13px;white-space:nowrap;min-height:36px}
   nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;flex-wrap:nowrap;gap:0;background:color-mix(in srgb,var(--card) 94%,transparent);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
   nav a{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:3px;padding:7px 2px 6px;min-height:58px;font-size:11px;font-weight:500;border:0;border-top:2px solid transparent;text-align:center;white-space:nowrap}
   nav a[hidden]{display:none}
