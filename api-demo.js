@@ -1,7 +1,7 @@
 // Mode démo : même interface que api-supabase.js, données d'exemple gardées dans le navigateur.
 // Les règles (crédits, liste d'attente, annulation tardive) reprennent celles de la base Supabase.
 
-const KEY = "oya-demo-v8";
+const KEY = "oya-demo-v9";
 const DAY = 864e5;
 const uid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
 const pad = (n) => String(n).padStart(2, "0");
@@ -25,9 +25,13 @@ function seed() {
     { id: "pack20", name: "20 séances", credits: 20, price_cents: 52000, note: "Valable 6 mois", one_per_client: false, active: true, sort: 4 },
   ];
   const TPL = [ // [jour 0=lundi, heure, cours, attractivité]
-    // Zoé donne tous les cours seule : 20 séances par semaine, pas de dimanche
-    ...[0, 1, 2, 3, 4].flatMap((d) => [[d, "07:00", "Full Body", 0.55], [d, "12:15", "Express", d === 4 ? 0.35 : 0.5], [d, "18:30", "Full Body", 0.97], ...(d % 2 ? [[d, "19:30", "Core & Abs", 0.72]] : [])]),
-    [5, "09:00", "Débutant", 0.8], [5, "10:00", "Full Body", 0.95], [5, "11:00", "Core & Abs", 0.55],
+    // Zoé donne tous les cours seule : 20 séances par semaine, pas de dimanche, des cours variés
+    [0, "07:00", "Full Body", 0.55], [0, "12:15", "Express", 0.5], [0, "18:30", "Jambes & Fessiers", 0.95],
+    [1, "07:00", "Haut du corps", 0.5], [1, "12:15", "Express", 0.5], [1, "18:30", "Full Body", 0.97], [1, "19:30", "Core & Abs", 0.72],
+    [2, "07:00", "Jambes & Fessiers", 0.55], [2, "12:15", "Core & Abs", 0.45], [2, "18:30", "Full Body", 0.97],
+    [3, "07:00", "Full Body", 0.55], [3, "12:15", "Express", 0.5], [3, "18:30", "Haut du corps", 0.85], [3, "19:30", "Jambes & Fessiers", 0.75],
+    [4, "07:00", "Core & Abs", 0.45], [4, "12:15", "Express", 0.35], [4, "18:30", "Full Body", 0.9],
+    [5, "09:00", "Débutant", 0.8], [5, "10:00", "Jambes & Fessiers", 0.95], [5, "11:00", "Haut du corps", 0.6],
   ];
   const COACH = ["Zoé"];
   const classes = [], bookings = [], payments = [];

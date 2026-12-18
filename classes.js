@@ -29,6 +29,20 @@ export const CLASSES = {
     zones: { abdos: 3, obliques: 3, lombaires: 2, dos: 2, epaules: 2, fessiers: 1, adducteurs: 1, bras: 1, quadriceps: 1 },
     flow: [["Mise en route et respiration", 5], ["Planches et gainage", 15], ["Obliques et rotations", 13], ["Bas du dos et fessiers", 12]],
   },
+  "Haut du corps": {
+    sub: "Bras, épaules, dos",
+    level: "Tous niveaux", intensity: 4,
+    pitch: "Bras, épaules, pectoraux et dos travaillent sur les poignées et les sangles du Megaformer. Des mouvements lents qui sculptent le haut du corps et redressent la posture, avec la sangle abdominale gainée tout du long.",
+    zones: { epaules: 3, bras: 3, pectoraux: 3, dos: 3, abdos: 2, obliques: 1, lombaires: 1 },
+    flow: [["Mise en route sur la machine", 5], ["Bras : biceps et triceps sur les poignées", 12], ["Épaules et pectoraux", 12], ["Dos et posture", 10], ["Gainage", 6]],
+  },
+  "Jambes & Fessiers": {
+    sub: "Bas du corps",
+    level: "Tous niveaux", intensity: 5,
+    pitch: "Fentes, squats et ponts sur le chariot, avec la plateforme et les ressorts pour garder les muscles sous tension sans à-coup. Fessiers, cuisses et mollets jusqu'à la brûlure, sans aucun impact sur les genoux.",
+    zones: { fessiers: 3, quadriceps: 3, ischios: 3, adducteurs: 2, mollets: 2, abdos: 1, obliques: 1 },
+    flow: [["Mise en route sur la machine", 5], ["Fentes et squats sur le chariot", 15], ["Fessiers : ponts et extensions de hanche", 13], ["Adducteurs et ischio-jambiers", 8], ["Mollets et gainage", 4]],
+  },
   "Débutant": {
     sub: "Les bases, en douceur",
     level: "Débutant", intensity: 2,
